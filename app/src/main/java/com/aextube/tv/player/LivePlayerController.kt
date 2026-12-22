@@ -28,6 +28,7 @@ class LivePlayerController @Inject constructor(
     private val reconnectPolicy = ReconnectPolicy()
     private var reconnectJob: Job? = null
     private var bufferingWatchdogJob: Job? = null
+    private var midPlaybackBufferDelayJob: Job? = null
     private var controllerScope: CoroutineScope? = null
     private var activeChannel: ChannelEntity? = null
     private var activeBufferProfile: BufferProfile = BufferProfile.BALANCED
@@ -56,11 +57,26 @@ class LivePlayerController @Inject constructor(
             when (playbackState) {
                 Player.STATE_BUFFERING -> {
                     if (_status.value !is PlaybackStatus.Reconnecting) {
-                        _status.value = PlaybackStatus.Buffering(isSlow = false)
+                        if (hasPlayedCurrentChannel) {
+                            // Debounce brief mid-playback micro-stalls so the UI doesn't flicker
+                            midPlaybackBufferDelayJob?.cancel()
+                            midPlaybackBufferDelayJob = controllerScope?.launch {
+                                delay(MID_PLAYBACK_BUFFER_DEBOUNCE_MS)
+                                val p = _exoPlayer.value
+                                if (p != null && p.playbackState == Player.STATE_BUFFERING &&
+                                    _status.value !is PlaybackStatus.Reconnecting
+                                ) {
+                                    _status.value = PlaybackStatus.Buffering(isSlow = false)
+                                }
+                            }
+                        } else {
+                            _status.value = PlaybackStatus.Buffering(isSlow = false)
+                        }
                     }
                     startBufferingWatchdog()
                 }
                 Player.STATE_READY -> {
+                    midPlaybackBufferDelayJob?.cancel()
                     bufferingWatchdogJob?.cancel()
                     hasPlayedCurrentChannel = true
                     reconnectPolicy.reset(hasPlayedSuccessfully = true)
@@ -68,10 +84,12 @@ class LivePlayerController @Inject constructor(
                     _status.value = PlaybackStatus.Playing
                 }
                 Player.STATE_ENDED -> {
+                    midPlaybackBufferDelayJob?.cancel()
                     bufferingWatchdogJob?.cancel()
                     scheduleReconnect("Stream ended unexpectedly")
                 }
                 Player.STATE_IDLE -> {
+                    midPlaybackBufferDelayJob?.cancel()
                     bufferingWatchdogJob?.cancel()
                 }
             }
@@ -124,6 +142,7 @@ class LivePlayerController @Inject constructor(
     fun play(channel: ChannelEntity) {
         activeChannel = channel
         hasPlayedCurrentChannel = false
+        midPlaybackBufferDelayJob?.cancel()
         reconnectJob?.cancel()
         bufferingWatchdogJob?.cancel()
         reconnectPolicy.reset(hasPlayedSuccessfully = false)
@@ -206,6 +225,7 @@ class LivePlayerController @Inject constructor(
     }
 
     fun release() {
+        midPlaybackBufferDelayJob?.cancel()
         reconnectJob?.cancel()
         bufferingWatchdogJob?.cancel()
         releasePlayerOnly()
@@ -377,7 +397,8 @@ class LivePlayerController @Inject constructor(
 
     companion object {
         private const val TAG = "LivePlayerController"
-        private const val SLOW_BUFFER_HINT_MS = 3_500L
+        private const val MID_PLAYBACK_BUFFER_DEBOUNCE_MS = 650L
+        private const val SLOW_BUFFER_HINT_MS = 4_000L
         private const val INITIAL_TUNE_BUFFER_TIMEOUT_MS = 10_000L
         private const val MID_PLAYBACK_BUFFER_TIMEOUT_MS = 15_000L
     }

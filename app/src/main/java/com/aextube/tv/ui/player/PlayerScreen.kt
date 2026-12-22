@@ -221,24 +221,33 @@ fun PlayerScreen(
             },
         )
 
-        // Playback Status Overlay (Buffering / Reconnecting / Error)
+        // Playback Status Overlay:
+        // - Buffering & Reconnecting stay compact in Top-End so the center video stays unobstructed
+        // - Only fatal ErrorOverlay appears in the center
         if (uiState.overlay == ActiveOverlay.None || uiState.overlay == ActiveOverlay.ZapBanner) {
             when (val status = uiState.playbackStatus) {
                 is PlaybackStatus.Buffering -> {
-                    BufferingOverlay(
-                        channelName = uiState.currentChannel?.name,
-                        isSlow = status.isSlow,
-                        onSkipNext = viewModel::zapNext,
-                        modifier = Modifier.align(Alignment.Center),
-                    )
+                    if (uiState.numericZapBuffer.isEmpty()) {
+                        BufferingPill(
+                            isSlow = status.isSlow,
+                            onSkipNext = viewModel::zapNext,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(horizontal = 28.dp, vertical = 22.dp),
+                        )
+                    }
                 }
                 is PlaybackStatus.Reconnecting -> {
-                    ReconnectingOverlay(
-                        attempt = status.attempt,
-                        maxAttempts = status.maxAttempts,
-                        onSkipNext = viewModel::zapNext,
-                        modifier = Modifier.align(Alignment.Center),
-                    )
+                    if (uiState.numericZapBuffer.isEmpty()) {
+                        ReconnectingPill(
+                            attempt = status.attempt,
+                            maxAttempts = status.maxAttempts,
+                            onSkipNext = viewModel::zapNext,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(horizontal = 28.dp, vertical = 22.dp),
+                        )
+                    }
                 }
                 is PlaybackStatus.Error -> {
                     ErrorOverlay(
@@ -466,20 +475,20 @@ fun PlayerScreen(
             )
         }
 
-        // Non-intrusive top-right toast feedback
+        // Non-intrusive top-center toast feedback (never collides with top-right buffering pill)
         uiState.toastMessage?.let { msg ->
             Text(
                 text = msg,
-                fontSize = 15.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(horizontal = 36.dp, vertical = 28.dp)
+                    .align(Alignment.TopCenter)
+                    .padding(top = 24.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(Color(0xDD151C2B))
                     .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(horizontal = 16.dp, vertical = 9.dp),
             )
         }
     }
@@ -487,60 +496,82 @@ fun PlayerScreen(
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun BufferingOverlay(
-    channelName: String?,
+private fun BufferingPill(
     isSlow: Boolean,
     onSkipNext: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
+    androidx.compose.foundation.layout.Row(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xD90B0F19))
-            .padding(horizontal = 24.dp, vertical = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color(0xB30B0F19))
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
-            text = if (channelName.isNullOrBlank()) "Buffering..." else "Buffering $channelName...",
-            fontSize = 18.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
+            text = if (isSlow) "● Slow stream..." else "● Buffering...",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            color = Color(0xFFE2E8F0),
         )
         if (isSlow) {
-            Text(
-                text = "Taking longer than usual — press CH+ or Skip",
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            CompactTvButton(label = "Skip to Next Channel →", onClick = onSkipNext)
+            TvFocusCard(
+                onClick = onSkipNext,
+                shape = RoundedCornerShape(14.dp),
+                containerColor = Color(0xFF1E293B),
+                focusedContainerColor = Color(0xFF0284C7),
+                focusedScale = 1.04f,
+            ) {
+                Text(
+                    text = "Skip →",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
         }
     }
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun ReconnectingOverlay(
+private fun ReconnectingPill(
     attempt: Int,
     maxAttempts: Int,
     onSkipNext: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
+    androidx.compose.foundation.layout.Row(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xD90B0F19))
-            .padding(horizontal = 24.dp, vertical = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color(0xC00B0F19))
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
-            text = "Reconnecting ($attempt/$maxAttempts)...",
-            fontSize = 18.sp,
-            fontWeight = FontWeight.SemiBold,
+            text = "↻ Reconnecting $attempt/$maxAttempts",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.primary,
         )
-        CompactTvButton(label = "Skip to Next Channel →", onClick = onSkipNext)
+        TvFocusCard(
+            onClick = onSkipNext,
+            shape = RoundedCornerShape(14.dp),
+            containerColor = Color(0xFF1E293B),
+            focusedContainerColor = Color(0xFF0284C7),
+            focusedScale = 1.04f,
+        ) {
+            Text(
+                text = "Skip →",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+        }
     }
 }
 
