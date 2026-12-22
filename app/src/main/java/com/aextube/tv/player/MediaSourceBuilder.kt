@@ -12,10 +12,13 @@ import androidx.media3.exoplayer.drm.DrmSessionManager
 import androidx.media3.exoplayer.drm.FrameworkMediaDrm
 import androidx.media3.exoplayer.drm.HttpMediaDrmCallback
 import androidx.media3.exoplayer.drm.LocalMediaDrmCallback
+import androidx.media3.exoplayer.hls.DefaultHlsExtractorFactory
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 import com.aextube.tv.data.db.ChannelEntity
 import com.aextube.tv.data.parser.ClearKeyConverter
 import com.aextube.tv.data.parser.ClearKeyPayload
@@ -67,13 +70,18 @@ class MediaSourceBuilder @Inject constructor(
 
         val errorPolicy = DefaultLoadErrorHandlingPolicy(/* minimumLoadableRetryCount = */ 4)
 
+        val tsFlags = DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
+            DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS
+
         val manifestType = ManifestType.fromRaw(channel.manifestType)
             ?: inferManifestType(channel.streamUrl)
 
         return when (manifestType) {
             ManifestType.HLS -> HlsMediaSource.Factory(dataSourceFactory)
+                .setExtractorFactory(DefaultHlsExtractorFactory(tsFlags, /* exposeCea608WhenMissingDeclarations = */ true))
                 .setPlaylistParserFactory(SmartHlsPlaylistParserFactory())
-                .setAllowChunklessPreparation(true)
+                // Always inspect first TS chunk PMT so non-compliant IPTV master manifests never drop video tracks
+                .setAllowChunklessPreparation(false)
                 .setLoadErrorHandlingPolicy(errorPolicy)
                 .apply {
                     drmSessionManager?.let { mgr -> setDrmSessionManagerProvider { mgr } }
@@ -87,7 +95,10 @@ class MediaSourceBuilder @Inject constructor(
                 }
                 .createMediaSource(mediaItem)
 
-            ManifestType.PROGRESSIVE, null -> DefaultMediaSourceFactory(dataSourceFactory)
+            ManifestType.PROGRESSIVE, null -> DefaultMediaSourceFactory(
+                dataSourceFactory,
+                DefaultExtractorsFactory().setTsExtractorFlags(tsFlags),
+            )
                 .setLoadErrorHandlingPolicy(errorPolicy)
                 .apply {
                     drmSessionManager?.let { mgr -> setDrmSessionManagerProvider { mgr } }

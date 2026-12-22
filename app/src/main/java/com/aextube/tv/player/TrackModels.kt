@@ -10,6 +10,7 @@ data class TrackOption(
 data class StreamMediaInfo(
     val videoResolution: String? = null,
     val audioInfo: String? = null,
+    val videoUnavailableReason: String? = null,
 )
 
 sealed interface PlaybackStatus {

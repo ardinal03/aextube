@@ -49,7 +49,18 @@ class Media3PlayerFactory @Inject constructor(
             /* minDurationToRetainAfterDiscardMs = */ 25_000,
             /* bandwidthFraction = */ 0.70f,
         )
-        val trackSelector = DefaultTrackSelector(context, adaptiveFactory)
+        val trackSelector = DefaultTrackSelector(context, adaptiveFactory).apply {
+            setParameters(
+                buildUponParameters()
+                    // Never silently drop broadcast video tracks that exceed conservative HW profile declarations
+                    .setExceedVideoConstraintsIfNecessary(true)
+                    .setExceedRendererCapabilitiesIfNecessary(true)
+                    .setAllowVideoMixedMimeTypeAdaptiveness(true)
+                    .setAllowVideoNonSeamlessAdaptiveness(true)
+                    // 0 KB APK overhead: automatically prefer Indonesian/Malay subtitle tracks when available
+                    .setPreferredTextLanguages("id", "ind", "ms", "en"),
+            )
+        }
 
         // Gentle live playback speed control to avoid racing into the live-edge buffer wall
         val liveSpeedControl = DefaultLivePlaybackSpeedControl.Builder()

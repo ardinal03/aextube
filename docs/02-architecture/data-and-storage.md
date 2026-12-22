@@ -88,7 +88,7 @@ To keep channel zapping and EPG Grid rendering responsive on slow eMMC storage (
 | :--- | :--- | :--- |
 | `CHANNEL` | `(playlistId, groupId, channelNumber)` | Fast ordered loading for the Channel Drawer and `CH+`/`CH-` zapping. |
 | `CHANNEL` | `(playlistId, tvgId)` | Fast EPG program matching during XMLTV import. |
-| `CHANNEL` | `(playlistId, name)` | Fast local search (`LIKE` / FTS4 `[TBD]`). |
+| `CHANNEL` | `(playlistId, name)` | Fast local search across active playlist channels. |
 | `CHANNEL_GROUP` | `(playlistId, sortOrder)` | Ordered group tabs in Channel Drawer (preserves M3U playlist order). |
 | `EPG_PROGRAM` | `(tvgId, startEpochMs, endEpochMs)` | Instant Now/Next banner and 3-hour EPG Grid window queries. |
 | `WATCH_HISTORY` | `(playlistId, lastWatchedAt DESC)` | Fast Recent Channels list and Quick Recall lookup (capped at last 30–50 items). |
@@ -114,5 +114,6 @@ To keep channel zapping and EPG Grid rendering responsive on slow eMMC storage (
 | `sleep_timer_default_minutes` | `Int` | `0` | Last selected Sleep Timer preset (`0` = off; active timer is ephemeral per session). |
 | `parental_pin_hash` | `String` | `""` | Salted SHA-256 hash of 4-digit PIN (empty = disabled). |
 | `parental_unlock_minutes` | `Int` | `30` | Session unlock duration before re-prompting PIN. |
-| `epg_refresh_interval_hours` | `Int` | `24` | Background EPG refresh cadence (`0` = manual only). |
+| `epg_refresh_interval_hours` | `Int` | `24` | Background URL playlist/EPG refresh cadence (`0` = manual only). |
 | `zap_digit_timeout_ms` | `Int` | `1500` | Timeout before executing `0–9` numeric channel jump. |
+| `custom_hub_repo_urls` | `Set<String>` | `emptySet()` | User-added custom `catalog.json` repository URLs for Playlist Hub. |

@@ -154,6 +154,7 @@ class LivePlayerController @Inject constructor(
         val player = ensurePlayer()
         try {
             player.stop()
+            player.clearMediaItems()
             val source = mediaSourceBuilder.build(channel)
             player.setMediaSource(source)
             player.prepare()
@@ -320,11 +321,21 @@ class LivePlayerController @Inject constructor(
         val audios = mutableListOf<TrackOption>()
         val subs = mutableListOf<TrackOption>()
         var activeAudioSummary: String? = null
+        var hasSupportedVideo = false
+        var unsupportedVideoMime: String? = null
 
         tracks.groups.forEachIndexed { groupIdx, group ->
             for (trackIdx in 0 until group.length) {
-                if (!group.isTrackSupported(trackIdx)) continue
                 val format = group.getTrackFormat(trackIdx)
+                if (group.type == C.TRACK_TYPE_VIDEO) {
+                    if (group.isTrackSupported(trackIdx) || group.isTrackSelected(trackIdx)) {
+                        hasSupportedVideo = true
+                    } else if (unsupportedVideoMime == null) {
+                        unsupportedVideoMime = format.sampleMimeType ?: format.codecs ?: "unknown"
+                    }
+                    continue
+                }
+                if (!group.isTrackSupported(trackIdx)) continue
                 val selected = group.isTrackSelected(trackIdx)
 
                 when (group.type) {
@@ -343,9 +354,19 @@ class LivePlayerController @Inject constructor(
             }
         }
 
+        val videoUnavailableReason = when {
+            hasSupportedVideo -> null
+            unsupportedVideoMime != null -> "Video codec unsupported (${shortCodecName(unsupportedVideoMime) ?: unsupportedVideoMime})"
+            audios.isNotEmpty() -> "Audio-only stream"
+            else -> null
+        }
+
         _audioTracks.value = audios
         _subtitleTracks.value = subs
-        _mediaInfo.value = _mediaInfo.value.copy(audioInfo = activeAudioSummary)
+        _mediaInfo.value = _mediaInfo.value.copy(
+            audioInfo = activeAudioSummary,
+            videoUnavailableReason = videoUnavailableReason,
+        )
     }
 
     private fun buildAudioLabel(format: Format, fallbackIndex: Int): String {

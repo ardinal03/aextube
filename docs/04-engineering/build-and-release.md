@@ -40,11 +40,14 @@ Legacy Android STBs (e.g., Fiberhome HG680P, ZTE B860H, older Amlogic S905X boxe
 ```
 
 ### Required Permissions
-- `android.permission.INTERNET` (M3U/EPG URL fetch, stream playback, DRM license requests)
+- `android.permission.INTERNET` (M3U/EPG/Hub URL fetch, stream playback, DRM license requests)
 - `android.permission.ACCESS_NETWORK_STATE` / `ACCESS_WIFI_STATE` (LAN IP detection for QR upload & reconnect checks)
+- `android.permission.WAKE_LOCK` (`C.WAKE_MODE_NETWORK` Wi-Fi/CPU keep-awake during Live TV playback)
 - `android.permission.RECEIVE_BOOT_COMPLETED` (optional Auto-Boot feature)
 - `android.permission.SYSTEM_ALERT_WINDOW` (optional, Android 10+ Auto-Boot launch capability)
-- `android.permission.READ_EXTERNAL_STORAGE` (`maxSdkVersion="32"`, only for legacy USB fallback browser)
+- `android.permission.READ_EXTERNAL_STORAGE` (`maxSdkVersion="32"`, runtime-requested before opening legacy USB fallback browser)
+
+Also declares `<uses-feature android:name="android.hardware.wifi" android:required="false" />` so Ethernet-only STBs can install cleanly.
 
 ---
 
@@ -61,9 +64,9 @@ Release builds must enable `isMinifyEnabled = true` and `isShrinkResources = tru
 ## 5. Sideload Release Pipeline
 
 - **Versioning**: Semantic Versioning (`vMAJOR.MINOR.PATCH`), `versionCode` monotonically incremented per release.
-- **Signing**: Release keystore stored outside git (GitHub Actions Secrets / local `keystore.properties`).
-- **Artifacts per Release** (published to GitHub Releases):
-  - `AEXTube-vX.Y.Z-armeabi-v7a-release.apk`
-  - `AEXTube-vX.Y.Z-arm64-v8a-release.apk`
-  - `AEXTube-vX.Y.Z-universal-release.apk`
+- **Signing**: Release keystore stored outside git via local `keystore.properties` (see `keystore.properties.example`) or GitHub Actions Secrets; gracefully falls back to debug signing when absent.
+- **Verified v1.0.0 Artifacts** (`app/build/outputs/apk/release/`):
+  - `app-armeabi-v7a-release.apk` (`~6.1 MB` — 32-bit STBs like HG680P / B860H)
+  - `app-arm64-v8a-release.apk` (`~6.2 MB` — 64-bit Android TV / Google TV / modern STBs)
+  - `app-universal-release.apk` (`~11 MB` — universal fallback)
   - `checksums-sha256.txt`

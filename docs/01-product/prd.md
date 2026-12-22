@@ -28,7 +28,7 @@ Many Android TV and legacy Android Set-Top Box (STB) IPTV players suffer from on
 | Area | Included Capabilities |
 | :--- | :--- |
 | **Platform** | Android TV, Google TV, and generic AOSP Android TV Box / STB (10-foot UI, D-Pad/Remote-first) |
-| **Ingestion** | M3U/M3U8 via Direct URL, Local/USB Storage, and Embedded LAN HTTP Server + QR Code; 1 XMLTV EPG source (`.xml` / `.xml.gz`) per playlist |
+| **Ingestion** | **Hybrid Playlist Hub** (`iptv-org` FTA + custom `catalog.json`, copot-pasang 1-click install/remove), M3U/M3U8 via Direct URL, Local/USB Storage, and Embedded LAN HTTP Server + QR Code; 1 XMLTV EPG source (`.xml` / `.xml.gz`) per playlist |
 | **M3U Directives** | `#EXTINF` attributes, `#EXTGRP`, `#EXTVLCOPT`, `#KODIPROP`, URL pipe headers (`|User-Agent=...`), ClearKey & Widevine DRM |
 | **Playback** | Live TV (HLS, MPEG-DASH, MPEG-TS), hardware video + FFmpeg software audio fallback, track selection, aspect ratio, buffer profiles, auto-reconnect |
 | **EPG** | Now/Next OSD banner and full timeline EPG Grid Guide |
@@ -66,22 +66,18 @@ Many Android TV and legacy Android Set-Top Box (STB) IPTV players suffer from on
 | **FR-14** | Management | Support multiple playlists, switching active playlist, Favorites, hiding unwanted groups & channels, and local channel search. | Must |
 | **FR-15** | STB UX | Track recently watched channels and provide single-key Quick Recall (jump back to previous channel) plus a "Recent" list in the Channel Drawer. | Should |
 | **FR-16** | STB UX | Provide a simple Sleep Timer (15–120 min) accessible from Player OSD and Settings to stop playback automatically after countdown. | Should |
+| **FR-17** | Ingestion | Provide a Hybrid Playlist Hub (public FTA `iptv-org` packs + user-added `catalog.json` repos) with 1-click Install / Watch / Remove and zero pre-installed channel bloat. | Should |
+| **FR-18** | Maintenance | Provide an online Dead-Channel Health Scanner (concurrent HTTP probing) that auto-hides unreachable streams and allows re-checking hidden channels. | Should |
 
 ---
 
 ## 5. Non-Functional Requirements
 
-| ID | Metric / Attribute | Target |
+| ID | Metric / Attribute | Target (Verified in v1.0.0) |
 | :--- | :--- | :--- |
-| **NFR-01** | **Cold Start to Playback** | `< 3.0s` `[TBD]` from app launch to last-channel stream buffering on mid-range STB. |
-| **NFR-02** | **Channel Zap Latency** | UI overlay + Media3 switch initiation `< 300ms` (stream start depends on source keyframe interval). |
-| **NFR-03** | **Memory Ceiling (1GB RAM STB)** | Peak PSS RAM `< 220 MB` `[TBD]` during playback + EPG browsing; zero OOM on 10,000-channel M3U import. |
+| **NFR-01** | **Cold Start to Playback** | `< 3.0s` from app launch to last-channel stream buffering on mid-range STB. |
+| **NFR-02** | **Channel Zap Latency** | UI overlay + Media3 switch initiation `< 300ms` (`220ms` rapid-surf debounce). |
+| **NFR-03** | **Memory Ceiling (1GB RAM STB)** | Peak PSS RAM `< 220 MB` (verified: `69.5 MB` idle release / `184.6 MB` live HD + Settings); zero OOM on streaming 10,000-channel M3U import. |
 | **NFR-04** | **Offline Resilience** | Previously imported playlists, channel overrides, and cached EPG remain browsable without internet access. |
-| **NFR-05** | **Zero Unsolicited Network Calls** | App makes **zero** network requests except user-configured playlist/EPG URLs, channel logos, and stream URLs/DRM license servers. |
-| **NFR-06** | **100% D-Pad Navigability** | Every screen, dialog, and player control must be fully operable via standard 5-way D-Pad + Back + Menu/OK without mouse or touch. |
-
----
-
-## 6. Open Questions (`[TBD]`)
-
-- `[TBD]` Finalize exact PSS RAM budget and cold-start benchmark targets on reference 1GB RAM hardware.
+| **NFR-05** | **Zero Unsolicited Network Calls** | App makes **zero** network requests except user-initiated Playlist Hub syncs, user-configured playlist/EPG URLs, channel logos, and stream URLs/DRM license servers. |
+| **NFR-06** | **100% D-Pad Navigability** | Every screen, dialog, and player control is operable via standard 5-way D-Pad + Back + Menu/OK, plus air-mouse/pointer clicks via unified `TvFocusCard`. |

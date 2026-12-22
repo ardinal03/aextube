@@ -3,9 +3,9 @@
 ## 1. 10-Foot UI & Compose for TV Principles
 
 - **Overscan Safe Margins**: Maintain at least `24dp–48dp` horizontal and `24dp–27dp` vertical safe padding on all fullscreen overlays and menus so legacy 720p/1080p TVs with overscan never clip focus rings.
-- **Unmistakable Focus State**: Every focusable element uses a high-contrast border/glow + subtle scale (`1.03x–1.05x`) via `androidx.tv.material3` focus states. Never rely on color-only focus changes.
-- **Minimum Readable Typography**: Body text `>= 14sp–16sp`, channel titles `>= 18sp–20sp` for legibility at 3 meters.
-- **No Touch-Only Dead Ends**: All actions (including long-press context menus and text input) must have explicit D-Pad equivalents.
+- **AEX Ecosystem Visual Identity**: Shares AEXDeck's dark-slate glass palette (`#0D1017` SlateBg, `#151A24` SlateSurface, `#4F8CFF` AccentBlue, `#82B6FF` AccentSky), cached `aexAmbientBackdrop()` / `aexGlassSurface()` surfaces, **Ubuntu** UI typography, and **Ubuntu Mono** for channel numbers, numeric zap, timestamps, and media badges.
+- **Unmistakable Focus & Dual Input**: Unified `TvFocusCard` handles both 5-way D-Pad (`OK`/Long-Press) and pointer/air-mouse clicks with crisp `AccentSky` focus rings and subtle `1.03x–1.05x` scale.
+- **Icon-First Ergonomics**: Compact visual icon tiles across the Player OSD, Channel Drawer, Zap Banner, EPG toolbar, and Settings sidebar minimize reading effort at 3 meters.
 
 ---
 
@@ -14,7 +14,8 @@
 | Screen | Purpose | Entry Trigger |
 | :--- | :--- | :--- |
 | **Splash / Auto-Resume** | Brief startup check; jumps straight to last channel or Onboarding. | App launch / `BOOT_COMPLETED` |
-| **Onboarding / Add Playlist** | Import via LAN QR, USB/Local File, or Direct URL. | Empty DB or Settings -> Add Playlist |
+| **Onboarding / Add Playlist** | Import via **Playlist Hub**, LAN QR, USB/Local File, or Direct URL. | Empty DB or Settings -> Playlists |
+| **Playlist Hub (Store)** | Hybrid `iptv-org` FTA catalog (Featured, Countries, Categories) + Custom `catalog.json` repos with 1-click Install / Watch / Remove. | Onboarding -> Playlist Hub or Settings -> Hub |
 | **Fullscreen Player + OSD** | Video surface, Mini-EPG Zap Banner, Quick Settings OSD (Audio/Sub/Aspect/Buffer/Sleep Timer). | Default active state |
 | **Channel Drawer** | Left-side translucent overlay showing **Favorites**, **Recent**, and playlist Groups & Channels without stopping playback. | `OK` / `DPAD_CENTER` in Player |
 | **EPG Grid Guide** | Time-aligned multi-channel program guide with synopsis header. | `GUIDE` key or OSD -> EPG |
@@ -35,7 +36,7 @@
 | **`CHANNEL_UP` / `CHANNEL_DOWN`** | Switch to Next / Previous visible channel + show Mini-EPG Zap Banner | Page Up / Page Down in channel list |
 | **`KEYCODE_LAST_CHANNEL`** | **Quick Recall**: Toggle back to the previously watched channel | — |
 | **`KEYCODE_0` – `KEYCODE_9`** | Append digit to **Numeric Zap Buffer** (jumps after `1500ms` or `OK`) | Type digits in PIN modal / URL fields |
-| **`BACK`** | If OSD/Zap Banner visible -> hide it; else show "Press Back again to exit" toast `[TBD]` | Close overlay / navigate back one screen |
+| **`BACK`** | If OSD/Zap Banner visible -> hide it; else show "Press Back again to exit" toast (`2.5s` window) | Close overlay / navigate back one screen |
 | **`INFO`** | Toggle **Mini-EPG Zap Banner** (Now/Next + resolution/codec badge) | Show full program synopsis (in EPG) |
 | **`GUIDE`** | Open **EPG Grid Guide** | Close EPG Grid Guide |
 | **`MENU`** | Open **Player OSD** / Settings shortcut | Open context options for focused item |

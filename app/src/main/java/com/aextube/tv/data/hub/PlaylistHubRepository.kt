@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -76,6 +77,12 @@ class PlaylistHubRepository @Inject constructor(
         return PlaylistHubParser.parseCustomCatalog(normalized, body)
     }
 
+    private val catalogClient: OkHttpClient by lazy {
+        okHttpClient.newBuilder()
+            .callTimeout(10, TimeUnit.SECONDS)
+            .build()
+    }
+
     private suspend fun fetchJson(url: String): String? = withContext(Dispatchers.IO) {
         val request = Request.Builder()
             .url(url)
@@ -83,7 +90,7 @@ class PlaylistHubRepository @Inject constructor(
             .header("Accept", "application/json, text/plain;q=0.9")
             .build()
         runCatching {
-            okHttpClient.newCall(request).execute().use { response ->
+            catalogClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@use null
                 val stream = response.body?.byteStream() ?: return@use null
                 BoundedInputStream(stream, MAX_CATALOG_BYTES).bufferedReader(Charsets.UTF_8).use { it.readText() }

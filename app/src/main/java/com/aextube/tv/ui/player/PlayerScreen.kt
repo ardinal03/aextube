@@ -48,6 +48,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Lock
@@ -258,6 +259,35 @@ fun PlayerScreen(
         // - Buffering & Reconnecting stay compact in Top-End so the center video stays unobstructed
         // - Only fatal ErrorOverlay appears in the center
         if (uiState.overlay == ActiveOverlay.None || uiState.overlay == ActiveOverlay.ZapBanner) {
+            if (uiState.playbackStatus == PlaybackStatus.Playing &&
+                uiState.mediaInfo.videoUnavailableReason != null
+            ) {
+                androidx.compose.foundation.layout.Row(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .aexGlassSurface(
+                            shape = RoundedCornerShape(16.dp),
+                            accentTint = AexColors.AccentBlue,
+                            surfaceAlpha = 0.85f,
+                        )
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                        contentDescription = null,
+                        tint = AexColors.AccentSky,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Text(
+                        text = uiState.mediaInfo.videoUnavailableReason,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = AexColors.TextPrimary,
+                    )
+                }
+            }
             when (val status = uiState.playbackStatus) {
                 is PlaybackStatus.Buffering -> {
                     if (uiState.numericZapBuffer.isEmpty()) {

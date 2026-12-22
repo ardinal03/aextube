@@ -11,6 +11,7 @@ object PlaylistHubParser {
 
     private const val IPTV_ORG_COUNTRIES_BASE = "https://iptv-org.github.io/iptv/countries/"
     private const val IPTV_ORG_CATEGORIES_BASE = "https://iptv-org.github.io/iptv/categories/"
+    private const val MAX_CUSTOM_ITEMS = 500
 
     fun parseIptvOrgCountries(jsonText: String): List<HubPlaylistItem> {
         val arr = runCatching { JSONArray(jsonText) }.getOrNull() ?: return emptyList()
@@ -86,8 +87,9 @@ object PlaylistHubParser {
             return CustomHubRepo(url = repoUrl, name = repoName, error = "Missing 'playlists' array in catalog")
         }
 
-        val items = ArrayList<HubPlaylistItem>(array.length())
-        for (i in 0 until array.length()) {
+        val cap = minOf(array.length(), MAX_CUSTOM_ITEMS)
+        val items = ArrayList<HubPlaylistItem>(cap)
+        for (i in 0 until cap) {
             val obj = array.optJSONObject(i) ?: continue
             val name = obj.optString("name").trim()
             val url = obj.optString("url").trim()
