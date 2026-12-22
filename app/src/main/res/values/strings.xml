@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">AEXTube</string>
+    <string name="app_tagline">Standalone Android TV IPTV Player</string>
+    <string name="onboarding_title">Welcome to AEXTube</string>
+    <string name="onboarding_subtitle">API-free, local-only Live TV player for Android TV &amp; STB. Choose how to add your M3U playlist:</string>
+    <string name="import_lan_qr">Scan QR Code (LAN)</string>
+    <string name="import_lan_qr_desc">Upload M3U or push URL from your phone over Wi-Fi</string>
+    <string name="import_usb">Local / USB Storage</string>
+    <string name="import_usb_desc">Pick a .m3u or .m3u8 file from USB or internal storage</string>
+    <string name="import_url">Enter M3U URL</string>
+    <string name="import_url_desc">Type or paste an HTTP/HTTPS playlist link</string>
+</resources>
