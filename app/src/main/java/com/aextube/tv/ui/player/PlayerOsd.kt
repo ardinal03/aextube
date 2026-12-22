@@ -4,29 +4,45 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ClosedCaption
+import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.ViewTimeline
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.aextube.tv.player.AspectRatioMode
@@ -71,41 +87,46 @@ fun PlayerOsd(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 36.dp, vertical = 24.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xE80E1420))
+            .padding(horizontal = 36.dp, vertical = 22.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color(0xEB0D121D))
             .pointerInput(Unit) { detectTapGestures {} }
             .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
-        Text(
-            text = channelTitle ?: "Quick Controls",
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Spacer(modifier = Modifier.height(10.dp))
+        if (!channelTitle.isNullOrBlank()) {
+            Text(
+                text = channelTitle,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+        }
 
-        // Compact 1-screen row of daily controls — zero endless horizontal scrolling
+        // Sleek icon-first control dock: instant visual scanning from 3 meters away
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {
-                OsdActionPill(
-                    label = "EPG Guide",
+                OsdIconTile(
+                    icon = Icons.Rounded.ViewTimeline,
+                    label = "Guide",
                     onClick = onOpenEpgGuide,
                     modifier = Modifier.focusRequester(firstButtonFocus),
                 )
             }
             item {
-                OsdActionPill(
+                OsdIconTile(
+                    icon = Icons.Rounded.Search,
                     label = "Search",
                     onClick = onOpenSearch,
                 )
             }
             item {
-                OsdActionPill(
-                    label = "Audio (${audioTracks.size})",
+                OsdIconTile(
+                    icon = Icons.Rounded.RecordVoiceOver,
+                    label = if (audioTracks.size > 1) "Audio (${audioTracks.size})" else "Audio",
                     highlighted = subPanel == OsdSubPanel.AUDIO,
                     onClick = {
                         subPanel = if (subPanel == OsdSubPanel.AUDIO) OsdSubPanel.NONE else OsdSubPanel.AUDIO
@@ -113,8 +134,9 @@ fun PlayerOsd(
                 )
             }
             item {
-                OsdActionPill(
-                    label = if (subtitlesDisabled) "Sub: Off" else "Sub (${subtitleTracks.size})",
+                OsdIconTile(
+                    icon = Icons.Rounded.ClosedCaption,
+                    label = if (subtitlesDisabled) "Sub Off" else "Sub",
                     highlighted = subPanel == OsdSubPanel.SUBTITLES,
                     onClick = {
                         subPanel = if (subPanel == OsdSubPanel.SUBTITLES) OsdSubPanel.NONE else OsdSubPanel.SUBTITLES
@@ -122,26 +144,35 @@ fun PlayerOsd(
                 )
             }
             item {
-                OsdActionPill(
-                    label = "Aspect: ${aspectRatioMode.displayName()}",
+                OsdIconTile(
+                    icon = Icons.Rounded.AspectRatio,
+                    label = aspectRatioMode.displayName(),
                     onClick = onCycleAspectRatio,
                 )
             }
             item {
-                OsdActionPill(
-                    label = "Buffer: ${bufferProfile.displayName()}",
+                val shortBuffer = when (bufferProfile) {
+                    BufferProfile.LOW_LATENCY -> "Fast"
+                    BufferProfile.BALANCED -> "Balanced"
+                    BufferProfile.UNSTABLE_NET -> "Stable"
+                }
+                OsdIconTile(
+                    icon = Icons.Rounded.Speed,
+                    label = shortBuffer,
                     onClick = onCycleBufferProfile,
                 )
             }
             item {
-                OsdActionPill(
-                    label = sleepTimerMinutesRemaining?.let { "Sleep: ${it}m" } ?: "Sleep: Off",
+                OsdIconTile(
+                    icon = Icons.Rounded.Bedtime,
+                    label = sleepTimerMinutesRemaining?.let { "${it}m" } ?: "Sleep",
                     highlighted = sleepTimerMinutesRemaining != null,
                     onClick = onCycleSleepTimer,
                 )
             }
             item {
-                OsdActionPill(
+                OsdIconTile(
+                    icon = Icons.Rounded.Settings,
                     label = "Settings",
                     onClick = onOpenSettings,
                 )
@@ -152,16 +183,16 @@ fun PlayerOsd(
             Spacer(modifier = Modifier.height(12.dp))
             if (audioTracks.isEmpty()) {
                 Text(
-                    text = "No selectable audio tracks reported by stream",
+                    text = "Single audio track",
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.secondary,
                 )
             } else {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(audioTracks, key = { "${it.groupIndex}:${it.trackIndex}" }) { track ->
-                        OsdActionPill(
-                            label = if (track.isSelected) "✓ ${track.label}" else track.label,
-                            highlighted = track.isSelected,
+                        TrackChoicePill(
+                            label = track.label,
+                            selected = track.isSelected,
                             onClick = { onSelectAudioTrack(track) },
                         )
                     }
@@ -173,17 +204,16 @@ fun PlayerOsd(
             Spacer(modifier = Modifier.height(12.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 item(key = "subs_off") {
-                    OsdActionPill(
-                        label = if (subtitlesDisabled) "✓ Off" else "Off",
-                        highlighted = subtitlesDisabled,
+                    TrackChoicePill(
+                        label = "Off",
+                        selected = subtitlesDisabled,
                         onClick = onDisableSubtitles,
                     )
                 }
                 items(subtitleTracks, key = { "${it.groupIndex}:${it.trackIndex}" }) { track ->
-                    val selected = !subtitlesDisabled && track.isSelected
-                    OsdActionPill(
-                        label = if (selected) "✓ ${track.label}" else track.label,
-                        highlighted = selected,
+                    TrackChoicePill(
+                        label = track.label,
+                        selected = !subtitlesDisabled && track.isSelected,
                         onClick = { onSelectSubtitleTrack(track) },
                     )
                 }
@@ -194,7 +224,8 @@ fun PlayerOsd(
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun OsdActionPill(
+private fun OsdIconTile(
+    icon: ImageVector,
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -202,17 +233,65 @@ private fun OsdActionPill(
 ) {
     TvFocusCard(
         onClick = onClick,
-        modifier = modifier,
-        containerColor = if (highlighted) Color(0xFF0C4A6E) else Color(0xFF1E293B),
+        modifier = modifier.widthIn(min = 84.dp),
+        shape = RoundedCornerShape(12.dp),
+        containerColor = if (highlighted) Color(0xFF0C4A6E) else Color(0xFF1A2234),
+        focusedContainerColor = Color(0xFF0369A1),
+        focusedScale = 1.05f,
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = if (highlighted) Color(0xFF38BDF8) else Color(0xFFE2E8F0),
+                modifier = Modifier.size(22.dp),
+            )
+            Text(
+                text = label,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun TrackChoicePill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    TvFocusCard(
+        onClick = onClick,
+        containerColor = if (selected) Color(0xFF0C4A6E) else Color(0xFF1E293B),
         focusedContainerColor = Color(0xFF0369A1),
         focusedScale = 1.04f,
     ) {
-        Text(
-            text = label,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
+        Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-        )
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = Color(0xFF38BDF8),
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+            Text(
+                text = label,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
     }
 }

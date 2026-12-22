@@ -17,10 +17,26 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.PlaylistPlay
+import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -40,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.aextube.tv.BuildConfig
@@ -51,11 +69,11 @@ import com.aextube.tv.player.BufferProfile
 import com.aextube.tv.ui.components.TvFocusCard
 import com.aextube.tv.ui.player.displayName
 
-private enum class SettingsTab(val label: String) {
-    PLAYLISTS("Playlists"),
-    GROUPS_HIDDEN("Groups & Hidden"),
-    PLAYBACK_STB("Playback & STB"),
-    PARENTAL("Parental PIN"),
+private enum class SettingsTab(val label: String, val icon: ImageVector) {
+    PLAYLISTS("Playlists", Icons.Rounded.PlaylistPlay),
+    GROUPS_HIDDEN("Groups & Hidden", Icons.Rounded.VisibilityOff),
+    PLAYBACK_STB("Playback & STB", Icons.Rounded.Tv),
+    PARENTAL("Parental PIN", Icons.Rounded.Lock),
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -145,13 +163,24 @@ fun SettingsOverlay(
                             focusedContainerColor = Color(0xFF254B7A),
                             focusedScale = 1.02f,
                         ) {
-                            Text(
-                                text = tab.label,
-                                fontSize = 15.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(
+                                    imageVector = tab.icon,
+                                    contentDescription = null,
+                                    tint = if (selected) Color(0xFF38BDF8) else Color(0xFF94A3B8),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(
+                                    text = tab.label,
+                                    fontSize = 14.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
                         }
                     }
                 }
@@ -163,13 +192,24 @@ fun SettingsOverlay(
                         containerColor = Color(0xFF1E293B),
                         focusedContainerColor = Color(0xFF475569),
                     ) {
-                        Text(
-                            text = "Close Settings",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = null,
+                                tint = Color(0xFFE2E8F0),
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = "Close",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                     }
                     Text(
                         text = "AEXTube v${BuildConfig.VERSION_NAME}",
@@ -192,15 +232,23 @@ fun SettingsOverlay(
                             SectionTitle("Add or Maintain Playlists")
                             Spacer(modifier = Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                SmallSettingButton("+ URL", onClick = onOpenAddUrl)
-                                SmallSettingButton("+ LAN QR", onClick = onOpenLanUpload)
-                                SmallSettingButton("+ USB / File", onClick = onOpenLocalBrowser)
-                                SmallSettingButton("Refresh", onClick = onRefreshPlaylist)
+                                SmallSettingButton("URL", icon = Icons.Rounded.Link, onClick = onOpenAddUrl)
+                                SmallSettingButton("LAN QR", icon = Icons.Rounded.QrCode2, onClick = onOpenLanUpload)
+                                SmallSettingButton("USB", icon = Icons.Rounded.FolderOpen, onClick = onOpenLocalBrowser)
+                                SmallSettingButton("Refresh", icon = Icons.Rounded.Refresh, onClick = onRefreshPlaylist)
                             }
                             Spacer(modifier = Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                SmallSettingButton("Scan Dead Channels", onClick = { onScanDeadChannels(false) })
-                                SmallSettingButton("Re-check Hidden", onClick = { onScanDeadChannels(true) })
+                                SmallSettingButton(
+                                    label = "Scan Dead",
+                                    icon = Icons.Rounded.CleaningServices,
+                                    onClick = { onScanDeadChannels(false) },
+                                )
+                                SmallSettingButton(
+                                    label = "Re-check Hidden",
+                                    icon = Icons.Rounded.Restore,
+                                    onClick = { onScanDeadChannels(true) },
+                                )
                             }
                             Spacer(modifier = Modifier.height(14.dp))
                             SectionTitle("Saved Playlists (${playlists.size})")
@@ -239,7 +287,8 @@ fun SettingsOverlay(
                                     SmallSettingButton("Use", onClick = { onSelectPlaylist(pl.id) })
                                 }
                                 SmallSettingButton(
-                                    label = if (confirmDelete) "Confirm Delete" else "Delete",
+                                    label = if (confirmDelete) "Confirm" else "Delete",
+                                    icon = Icons.Rounded.DeleteOutline,
                                     destructive = confirmDelete,
                                     onClick = {
                                         if (confirmDelete) {
@@ -279,10 +328,12 @@ fun SettingsOverlay(
                                 )
                                 SmallSettingButton(
                                     label = if (grp.isHidden) "Hidden" else "Visible",
+                                    icon = if (grp.isHidden) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
                                     onClick = { onToggleGroupHidden(grp) },
                                 )
                                 SmallSettingButton(
-                                    label = if (grp.isLocked) "PIN Locked" else "Unlocked",
+                                    label = if (grp.isLocked) "Locked" else "Open",
+                                    icon = if (grp.isLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
                                     onClick = { onToggleGroupLocked(grp) },
                                 )
                             }
@@ -497,6 +548,7 @@ private fun SettingRowCard(
 private fun SmallSettingButton(
     label: String,
     onClick: () -> Unit,
+    icon: ImageVector? = null,
     destructive: Boolean = false,
 ) {
     TvFocusCard(
@@ -505,12 +557,25 @@ private fun SmallSettingButton(
         focusedContainerColor = if (destructive) Color(0xFFDC2626) else Color(0xFF0284C7),
         focusedScale = 1.03f,
     ) {
-        Text(
-            text = label,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = Color(0xFFE2E8F0),
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+            Text(
+                text = label,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
     }
 }

@@ -1,18 +1,73 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="320dp"
     android:height="180dp"
     android:viewportWidth="320"
     android:viewportHeight="180">
+    <!-- Android TV Leanback Banner matching AEX family palette -->
+    <path android:pathData="M0,0h320v180h-320z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="310"
+                android:endY="175"
+                android:startX="10"
+                android:startY="5"
+                android:type="linear">
+                <item android:color="#FF141A28" android:offset="0.0" />
+                <item android:color="#FF0D1017" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle geometric deck accent glow on right -->
     <path
-        android:fillColor="#0E1420"
-        android:pathData="M0,0h320v180h-320z" />
+        android:fillColor="#FF1A2234"
+        android:pathData="M210,0 L320,0 L320,180 L175,180 Z" />
+
+    <!-- AEXTube TV emblem on left -->
     <path
-        android:fillColor="#1E293B"
-        android:pathData="M0,140L320,100L320,180L0,180Z" />
+        android:fillColor="#FF253147"
+        android:strokeColor="#FF3B4D6B"
+        android:strokeWidth="2"
+        android:pathData="M62,48 h76 a14,14 0 0 1 14,14 v40 a14,14 0 0 1 -14,14 h-76 a14,14 0 0 1 -14,-14 v-40 a14,14 0 0 1 14,-14 z" />
+    <path android:pathData="M88,67 C88,64.2 91.1,62.5 93.5,64.0 L116,77.5 C118.4,78.9 118.4,82.4 116,83.8 L93.5,97.3 C91.1,98.8 88,97.1 88,94.3 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="118"
+                android:endY="99"
+                android:startX="87"
+                android:startY="63"
+                android:type="linear">
+                <item android:color="#FF38BDF8" android:offset="0.0" />
+                <item android:color="#FF4F8CFF" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
     <path
-        android:fillColor="#38BDF8"
-        android:pathData="M116,58L116,122L172,90Z" />
+        android:fillColor="#FFF1F5F9"
+        android:pathData="M138,60 a4,4 0 1,0 0.01,0 z" />
     <path
-        android:fillColor="#E2E8F0"
-        android:pathData="M188,68h20v8h-20zM188,86h36v8h-36zM188,104h28v8h-28z" />
+        android:fillColor="#FF94A3B8"
+        android:pathData="M78,124 h44 a3.5,3.5 0 0 1 3.5,3.5 a3.5,3.5 0 0 1 -3.5,3.5 h-44 a3.5,3.5 0 0 1 -3.5,-3.5 a3.5,3.5 0 0 1 3.5,-3.5 z" />
+
+    <!-- Minimalist AEX brand bars on right -->
+    <path
+        android:fillColor="#FFF1F5F9"
+        android:pathData="M178,66 h42 a5,5 0 0 1 5,5 a5,5 0 0 1 -5,5 h-42 a5,5 0 0 1 -5,-5 a5,5 0 0 1 5,-5 z" />
+    <path android:pathData="M178,86 h86 a5,5 0 0 1 5,5 a5,5 0 0 1 -5,5 h-86 a5,5 0 0 1 -5,-5 a5,5 0 0 1 5,-5 z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="269"
+                android:endY="96"
+                android:startX="173"
+                android:startY="86"
+                android:type="linear">
+                <item android:color="#FF38BDF8" android:offset="0.0" />
+                <item android:color="#FF4F8CFF" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#FF94A3B8"
+        android:pathData="M178,106 h60 a5,5 0 0 1 5,5 a5,5 0 0 1 -5,5 h-60 a5,5 0 0 1 -5,-5 a5,5 0 0 1 5,-5 z" />
 </vector>

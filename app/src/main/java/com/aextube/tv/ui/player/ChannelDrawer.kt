@@ -13,21 +13,30 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -37,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.aextube.tv.data.db.ChannelEntity
@@ -52,6 +62,7 @@ fun ChannelDrawer(
     selectedGroupKey: DrawerGroupKey,
     channels: List<ChannelEntity>,
     currentChannelId: Long?,
+    favoriteChannelIds: Set<Long>,
     lockedChannelIds: Set<Long>,
     onSelectGroup: (DrawerGroupKey) -> Unit,
     onSelectChannel: (ChannelEntity) -> Unit,
@@ -80,12 +91,12 @@ fun ChannelDrawer(
         }
     }
 
-    val groupItems = remember(groups) {
+    val groupItems: List<Triple<DrawerGroupKey, String, ImageVector>> = remember(groups) {
         buildList {
-            add(DrawerGroupKey.All to "All Channels")
-            add(DrawerGroupKey.Favorites to "Favorites")
-            add(DrawerGroupKey.Recent to "Recent")
-            groups.forEach { add(DrawerGroupKey.Group(it.id, it.name) to it.name) }
+            add(Triple(DrawerGroupKey.All, "All", Icons.Rounded.LiveTv))
+            add(Triple(DrawerGroupKey.Favorites, "Favorites", Icons.Rounded.Star))
+            add(Triple(DrawerGroupKey.Recent, "Recent", Icons.Rounded.History))
+            groups.forEach { add(Triple(DrawerGroupKey.Group(it.id, it.name), it.name, Icons.Rounded.Folder)) }
         }
     }
 
@@ -93,19 +104,19 @@ fun ChannelDrawer(
         modifier = modifier
             .fillMaxHeight()
             .width(580.dp)
-            .background(Color(0xEB0B0F19))
+            .background(Color(0xEE0B0F19))
             .pointerInput(Unit) { detectTapGestures {} }
-            .padding(start = 32.dp, top = 28.dp, bottom = 28.dp, end = 20.dp),
+            .padding(start = 28.dp, top = 24.dp, bottom = 24.dp, end = 20.dp),
     ) {
-        // Left Column: Groups
+        // Left Column: Quick Icon Actions + Groups
         Column(
             modifier = Modifier
-                .width(190.dp)
+                .width(196.dp)
                 .fillMaxHeight(),
         ) {
             Text(
                 text = playlistName,
-                fontSize = 18.sp,
+                fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
                 maxLines = 1,
@@ -114,45 +125,27 @@ fun ChannelDrawer(
             Spacer(modifier = Modifier.height(10.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                TvFocusCard(
+                DrawerQuickIconBtn(
+                    icon = Icons.Rounded.Search,
+                    label = "Search",
                     onClick = onOpenSearch,
                     modifier = Modifier.weight(1f),
-                    containerColor = Color(0xFF1E293B),
-                    focusedContainerColor = Color(0xFF0284C7),
-                    focusedScale = 1.02f,
-                ) {
-                    Text(
-                        text = "Search",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                    )
-                }
-                TvFocusCard(
+                )
+                DrawerQuickIconBtn(
+                    icon = Icons.Rounded.Settings,
+                    label = "Settings",
                     onClick = onOpenSettings,
                     modifier = Modifier.weight(1f),
-                    containerColor = Color(0xFF1E293B),
-                    focusedContainerColor = Color(0xFF0284C7),
-                    focusedScale = 1.02f,
-                ) {
-                    Text(
-                        text = "Settings",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                    )
-                }
+                )
             }
             Spacer(modifier = Modifier.height(10.dp))
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                items(groupItems, key = { it.first.toString() }) { (key, label) ->
+                items(groupItems, key = { it.first.toString() }) { (key, label, icon) ->
                     val isSelected = key == selectedGroupKey
                     TvFocusCard(
                         onClick = {
@@ -162,7 +155,6 @@ fun ChannelDrawer(
                         modifier = Modifier
                             .fillMaxWidth()
                             .onFocusChanged { state ->
-                                // Auto-preview group channels on D-Pad focus — zero extra OK press needed
                                 if (state.isFocused && key != selectedGroupKey) {
                                     onSelectGroup(key)
                                 }
@@ -175,21 +167,38 @@ fun ChannelDrawer(
                         focusedContainerColor = Color(0xFF254B7A),
                         focusedScale = 1.02f,
                     ) {
-                        Text(
-                            text = label,
-                            fontSize = 15.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = when {
+                                    key == DrawerGroupKey.Favorites -> Color(0xFFFBBF24)
+                                    isSelected -> Color(0xFF38BDF8)
+                                    else -> Color(0xFF94A3B8)
+                                },
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = label,
+                                fontSize = 14.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.width(16.dp))
+        Spacer(modifier = Modifier.width(14.dp))
 
         // Right Column: Channels
         Column(
@@ -198,11 +207,11 @@ fun ChannelDrawer(
                 .fillMaxHeight(),
         ) {
             Text(
-                text = "${channels.size} Channels  •  Hold OK or Menu for options",
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = "${channels.size} channels  •  Hold OK for options",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.secondary,
             )
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             if (channels.isEmpty()) {
                 Box(
@@ -210,20 +219,23 @@ fun ChannelDrawer(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = "No channels in this list",
-                        fontSize = 16.sp,
+                        text = "Empty list",
+                        fontSize = 15.sp,
                         color = MaterialTheme.colorScheme.secondary,
                     )
                 }
             } else {
                 LazyColumn(
                     state = channelListState,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     items(channels, key = { it.id }) { channel ->
                         val isPlaying = channel.id == currentChannelId
                         val isTarget = channel.id == targetChannelId
+                        val isFav = channel.id in favoriteChannelIds
+                        val isLocked = channel.id in lockedChannelIds
+
                         TvFocusCard(
                             onClick = { onSelectChannel(channel) },
                             onLongClick = { onLongPressChannel(channel) },
@@ -247,15 +259,15 @@ fun ChannelDrawer(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    .padding(horizontal = 12.dp, vertical = 9.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
                                     text = channel.channelNumber.toString(),
-                                    fontSize = 14.sp,
+                                    fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
-                                    modifier = Modifier.width(42.dp),
+                                    modifier = Modifier.width(38.dp),
                                 )
 
                                 ChannelLogo(
@@ -266,19 +278,87 @@ fun ChannelDrawer(
                                 Spacer(modifier = Modifier.width(10.dp))
 
                                 Text(
-                                    text = if (channel.id in lockedChannelIds) "🔒 ${channel.name}" else channel.name,
-                                    fontSize = 16.sp,
+                                    text = channel.name,
+                                    fontSize = 15.sp,
                                     fontWeight = if (isPlaying) FontWeight.Bold else FontWeight.Normal,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f),
                                 )
+
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    if (isFav) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Star,
+                                            contentDescription = "Favorite",
+                                            tint = Color(0xFFFBBF24),
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                    if (isLocked) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Lock,
+                                            contentDescription = "Locked",
+                                            tint = Color(0xFFF87171),
+                                            modifier = Modifier.size(15.dp),
+                                        )
+                                    }
+                                    if (isPlaying) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.PlayArrow,
+                                            contentDescription = "Playing",
+                                            tint = Color(0xFF38BDF8),
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun DrawerQuickIconBtn(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    TvFocusCard(
+        onClick = onClick,
+        modifier = modifier,
+        containerColor = Color(0xFF1A2234),
+        focusedContainerColor = Color(0xFF0284C7),
+        focusedScale = 1.03f,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = Color(0xFF38BDF8),
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = label,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
         }
     }
 }

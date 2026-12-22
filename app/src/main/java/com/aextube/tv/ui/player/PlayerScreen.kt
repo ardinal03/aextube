@@ -45,7 +45,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.FormatListBulleted
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarOutline
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.size
 import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.aextube.tv.data.db.ChannelEntity
@@ -308,6 +325,7 @@ fun PlayerScreen(
                 selectedGroupKey = uiState.selectedGroupKey,
                 channels = uiState.drawerChannels,
                 currentChannelId = uiState.currentChannel?.id,
+                favoriteChannelIds = uiState.favoriteChannels.map { it.id }.toSet(),
                 lockedChannelIds = uiState.lockedChannelIds,
                 onSelectGroup = viewModel::selectDrawerGroup,
                 onSelectChannel = { viewModel.tuneChannel(it, showBanner = true) },
@@ -532,14 +550,20 @@ private fun BufferingPill(
     androidx.compose.foundation.layout.Row(
         modifier = modifier
             .clip(RoundedCornerShape(20.dp))
-            .background(Color(0xB30B0F19))
-            .padding(horizontal = 14.dp, vertical = 7.dp),
+            .background(Color(0xB80B0F19))
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        Icon(
+            imageVector = Icons.Rounded.Sync,
+            contentDescription = "Buffering",
+            tint = Color(0xFF38BDF8),
+            modifier = Modifier.size(16.dp),
+        )
         Text(
-            text = if (isSlow) "● Slow stream..." else "● Buffering...",
-            fontSize = 13.sp,
+            text = if (isSlow) "Slow" else "Loading",
+            fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
             color = Color(0xFFE2E8F0),
         )
@@ -551,13 +575,24 @@ private fun BufferingPill(
                 focusedContainerColor = Color(0xFF0284C7),
                 focusedScale = 1.04f,
             ) {
-                Text(
-                    text = "Skip →",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                )
+                androidx.compose.foundation.layout.Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.SkipNext,
+                        contentDescription = "Skip",
+                        tint = Color.White,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = "Skip",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
             }
         }
     }
@@ -575,14 +610,20 @@ private fun ReconnectingPill(
         modifier = modifier
             .clip(RoundedCornerShape(20.dp))
             .background(Color(0xC00B0F19))
-            .padding(horizontal = 14.dp, vertical = 7.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        Icon(
+            imageVector = Icons.Rounded.Refresh,
+            contentDescription = "Reconnecting",
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(16.dp),
+        )
         Text(
-            text = "↻ Reconnecting $attempt/$maxAttempts",
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
+            text = "$attempt/$maxAttempts",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.primary,
         )
         TvFocusCard(
@@ -592,13 +633,24 @@ private fun ReconnectingPill(
             focusedContainerColor = Color(0xFF0284C7),
             focusedScale = 1.04f,
         ) {
-            Text(
-                text = "Skip →",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            )
+            androidx.compose.foundation.layout.Row(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.SkipNext,
+                    contentDescription = "Skip",
+                    tint = Color.White,
+                    modifier = Modifier.size(14.dp),
+                )
+                Text(
+                    text = "Skip",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
     }
 }
@@ -622,53 +674,56 @@ private fun ErrorOverlay(
 
     Column(
         modifier = modifier
-            .width(460.dp)
+            .width(440.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xE6151C2B))
+            .background(Color(0xEB141A28))
             .border(1.dp, MaterialTheme.colorScheme.error, RoundedCornerShape(16.dp))
-            .padding(24.dp),
+            .padding(22.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
-            text = channelName?.let { "Cannot Play: $it" } ?: "Playback Error",
+            text = channelName ?: "Playback Error",
             fontSize = 19.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.error,
         )
         Text(
             text = message,
-            fontSize = 14.sp,
+            fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (autoSkipCountdownSec != null) {
             Text(
-                text = "Auto-skipping to next channel in ${autoSkipCountdownSec}s...",
+                text = "Auto-skip in ${autoSkipCountdownSec}s",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.primary,
             )
         }
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(2.dp))
         CompactTvButton(
-            label = "Hide Dead Channel & Next",
+            icon = Icons.Rounded.VisibilityOff,
+            label = "Hide & Next",
             onClick = onHideAndNext,
             modifier = if (isLikelyDead) Modifier.focusRequester(primaryFocus) else Modifier,
         )
         CompactTvButton(
-            label = "Next Channel →",
+            icon = Icons.Rounded.SkipNext,
+            label = "Next Channel",
             onClick = onNextChannel,
         )
         if (autoSkipCountdownSec != null) {
-            CompactTvButton(label = "Cancel Auto-Skip", onClick = onCancelAutoSkip)
+            CompactTvButton(icon = Icons.Rounded.Close, label = "Stay Here", onClick = onCancelAutoSkip)
         } else {
             CompactTvButton(
-                label = "Retry Stream",
+                icon = Icons.Rounded.Refresh,
+                label = "Retry",
                 onClick = onRetry,
                 modifier = if (!isLikelyDead) Modifier.focusRequester(primaryFocus) else Modifier,
             )
         }
-        CompactTvButton(label = "Open Channel List", onClick = onOpenChannels)
+        CompactTvButton(icon = Icons.Rounded.FormatListBulleted, label = "Channels", onClick = onOpenChannels)
     }
 }
 
@@ -683,14 +738,20 @@ private fun SleepTimerWarningBanner(
     androidx.compose.foundation.layout.Row(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xF0151C2B))
+            .background(Color(0xF0141A28))
             .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        Icon(
+            imageVector = Icons.Rounded.Bedtime,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(18.dp),
+        )
         Text(
-            text = "Sleep Timer: ${remainingSeconds}s left",
+            text = "${remainingSeconds}s",
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
@@ -701,7 +762,7 @@ private fun SleepTimerWarningBanner(
             focusedContainerColor = Color(0xFF38BDF8),
         ) {
             Text(
-                text = "+15 min",
+                text = "+15m",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = Color(0xFF04101B),
@@ -713,12 +774,11 @@ private fun SleepTimerWarningBanner(
             containerColor = Color(0xFF334155),
             focusedContainerColor = Color(0xFF475569),
         ) {
-            Text(
-                text = "Cancel",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            Icon(
+                imageVector = Icons.Rounded.Close,
+                contentDescription = "Cancel",
+                tint = Color.White,
+                modifier = Modifier.padding(6.dp).size(16.dp),
             )
         }
     }
@@ -746,30 +806,32 @@ private fun ChannelContextDialog(
     ) {
         Column(
             modifier = Modifier
-                .width(360.dp)
+                .width(340.dp)
                 .clip(RoundedCornerShape(16.dp))
-                .background(Color(0xFF151C2B))
+                .background(Color(0xFF141A28))
                 .border(1.dp, Color(0xFF334155), RoundedCornerShape(16.dp))
-                .padding(22.dp),
+                .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
                 text = channel.name,
-                fontSize = 18.sp,
+                fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             CompactTvButton(
-                label = if (isFavorite) "Remove from Favorites" else "Add to Favorites",
+                icon = if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarOutline,
+                label = if (isFavorite) "Unfavorite" else "Favorite",
                 onClick = onToggleFavorite,
                 modifier = Modifier.focusRequester(firstFocus),
             )
             CompactTvButton(
-                label = if (isLocked) "Unlock Channel (PIN)" else "Lock Channel with PIN",
+                icon = if (isLocked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
+                label = if (isLocked) "Unlock" else "Lock (PIN)",
                 onClick = onToggleLock,
             )
-            CompactTvButton(label = "Hide Channel", onClick = onHide)
-            CompactTvButton(label = "Back", onClick = onDismiss)
+            CompactTvButton(icon = Icons.Rounded.VisibilityOff, label = "Hide Channel", onClick = onHide)
+            CompactTvButton(icon = Icons.Rounded.ArrowBack, label = "Back", onClick = onDismiss)
         }
     }
 }
@@ -783,30 +845,36 @@ private fun HealthScanBanner(
 ) {
     androidx.compose.foundation.layout.Row(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xE6151C2B))
-            .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp))
-            .padding(horizontal = 14.dp, vertical = 9.dp),
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color(0xE6141A28))
+            .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(20.dp))
+            .padding(horizontal = 14.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        Icon(
+            imageVector = Icons.Rounded.Sync,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(16.dp),
+        )
         Text(
-            text = "Scanning ${progress.checked}/${progress.total} • Alive: ${progress.aliveCount} • Dead: ${progress.deadCount}",
-            fontSize = 14.sp,
+            text = "${progress.checked}/${progress.total} • OK ${progress.aliveCount} • Dead ${progress.deadCount}",
+            fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurface,
         )
         TvFocusCard(
             onClick = onStop,
+            shape = RoundedCornerShape(14.dp),
             containerColor = Color(0xFF7F1D1D),
             focusedContainerColor = Color(0xFFDC2626),
         ) {
-            Text(
-                text = "Stop",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color.White,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            Icon(
+                imageVector = Icons.Rounded.Stop,
+                contentDescription = "Stop Scan",
+                tint = Color.White,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp).size(15.dp),
             )
         }
     }
@@ -815,6 +883,7 @@ private fun HealthScanBanner(
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun CompactTvButton(
+    icon: ImageVector,
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -826,12 +895,23 @@ private fun CompactTvButton(
         focusedContainerColor = Color(0xFF0284C7),
         focusedScale = 1.03f,
     ) {
-        Text(
-            text = label,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
+        androidx.compose.foundation.layout.Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
-        )
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = Color(0xFFE2E8F0),
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = label,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
     }
 }
