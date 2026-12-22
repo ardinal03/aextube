@@ -65,6 +65,22 @@ interface ChannelDao {
     )
     fun observeFavorites(playlistId: Long): Flow<List<ChannelEntity>>
 
+    @Query(
+        """
+        SELECT c.* FROM channels c
+        INNER JOIN channel_groups g ON c.groupId = g.id
+        LEFT JOIN channel_overrides o ON c.id = o.channelId
+        WHERE c.playlistId = :playlistId
+          AND g.isHidden = 0
+          AND COALESCE(o.isHidden, 0) = 0
+        ORDER BY g.sortOrder ASC, c.channelNumber ASC, c.id ASC
+        """,
+    )
+    fun observeAllVisibleChannels(playlistId: Long): Flow<List<ChannelEntity>>
+
+    @Query("SELECT * FROM channel_overrides WHERE channelId = :channelId LIMIT 1")
+    suspend fun getOverride(channelId: Long): ChannelOverrideEntity?
+
     @Query("SELECT * FROM channels WHERE id = :channelId LIMIT 1")
     suspend fun getById(channelId: Long): ChannelEntity?
 

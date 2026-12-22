@@ -1,0 +1,361 @@
+package com.aextube.tv.ui.player
+
+import android.view.KeyEvent
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.tv.material3.Border
+import androidx.tv.material3.Card
+import androidx.tv.material3.CardDefaults
+import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import com.aextube.tv.data.db.ChannelEntity
+import com.aextube.tv.player.PlaybackStatus
+import com.aextube.tv.ui.onboarding.ImportUrlDialog
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+fun PlayerScreen(
+    uiState: PlayerUiState,
+    exoPlayer: ExoPlayer?,
+    viewModel: PlayerViewModel,
+) {
+    val playerFocus = remember { FocusRequester() }
+
+    LaunchedEffect(uiState.overlay) {
+        if (uiState.overlay == ActiveOverlay.None || uiState.overlay == ActiveOverlay.ZapBanner) {
+            runCatching { playerFocus.requestFocus() }
+        }
+    }
+
+    BackHandler(enabled = uiState.overlay != ActiveOverlay.None) {
+        when (uiState.overlay) {
+            is ActiveOverlay.ChannelContextMenu -> viewModel.openDrawer()
+            else -> viewModel.closeOverlay()
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .focusRequester(playerFocus)
+            .focusable()
+            .onPreviewKeyEvent { keyEvent ->
+                if (keyEvent.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                val code = keyEvent.nativeKeyEvent.keyCode
+
+                // Global remote shortcuts that work when no modal dialog is open
+                if (uiState.overlay == ActiveOverlay.None || uiState.overlay == ActiveOverlay.ZapBanner) {
+                    when (code) {
+                        KeyEvent.KEYCODE_DPAD_CENTER,
+                        KeyEvent.KEYCODE_ENTER,
+                        -> {
+                            viewModel.openDrawer()
+                            true
+                        }
+                        KeyEvent.KEYCODE_CHANNEL_UP,
+                        KeyEvent.KEYCODE_DPAD_UP,
+                        -> {
+                            viewModel.zapNext()
+                            true
+                        }
+                        KeyEvent.KEYCODE_CHANNEL_DOWN,
+                        KeyEvent.KEYCODE_DPAD_DOWN,
+                        -> {
+                            viewModel.zapPrevious()
+                            true
+                        }
+                        KeyEvent.KEYCODE_DPAD_LEFT,
+                        KeyEvent.KEYCODE_DPAD_RIGHT,
+                        KeyEvent.KEYCODE_MENU,
+                        -> {
+                            viewModel.openOsd()
+                            true
+                        }
+                        KeyEvent.KEYCODE_INFO -> {
+                            if (uiState.overlay == ActiveOverlay.ZapBanner) {
+                                viewModel.closeOverlay()
+                            } else {
+                                viewModel.showZapBanner()
+                            }
+                            true
+                        }
+                        KeyEvent.KEYCODE_LAST_CHANNEL -> {
+                            viewModel.quickRecall()
+                            true
+                        }
+                        else -> false
+                    }
+                } else {
+                    false
+                }
+            },
+    ) {
+        LiveVideoSurface(
+            exoPlayer = exoPlayer,
+            aspectRatioMode = uiState.aspectRatioMode,
+            onPause = viewModel::onLifecyclePause,
+            onResume = viewModel::onLifecycleResume,
+        )
+
+        // Playback Status Overlay (Buffering / Reconnecting / Error)
+        when (val status = uiState.playbackStatus) {
+            PlaybackStatus.Buffering -> {
+                StatusPill(
+                    text = "Buffering...",
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            }
+            is PlaybackStatus.Reconnecting -> {
+                StatusPill(
+                    text = "Reconnecting (${status.attempt}/${status.maxAttempts})...",
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            }
+            is PlaybackStatus.Error -> {
+                ErrorOverlay(
+                    message = status.message,
+                    onRetry = viewModel::retryPlayback,
+                    onOpenChannels = viewModel::openDrawer,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            }
+            PlaybackStatus.Idle, PlaybackStatus.Playing -> Unit
+        }
+
+        // Active Overlays
+        when (val overlay = uiState.overlay) {
+            ActiveOverlay.None -> Unit
+            ActiveOverlay.ZapBanner -> {
+                uiState.currentChannel?.let { channel ->
+                    ZapBanner(
+                        channel = channel,
+                        groupName = uiState.currentGroupName,
+                        mediaInfo = uiState.mediaInfo,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                }
+            }
+            ActiveOverlay.ChannelDrawer -> {
+                ChannelDrawer(
+                    playlistName = uiState.activePlaylist?.name ?: "Playlist",
+                    groups = uiState.groups,
+                    selectedGroupKey = uiState.selectedGroupKey,
+                    channels = uiState.drawerChannels,
+                    currentChannelId = uiState.currentChannel?.id,
+                    onSelectGroup = viewModel::selectDrawerGroup,
+                    onSelectChannel = { viewModel.tuneChannel(it, showBanner = true) },
+                    onLongPressChannel = viewModel::openChannelContextMenu,
+                    modifier = Modifier.align(Alignment.CenterStart),
+                )
+            }
+            ActiveOverlay.PlayerOsd -> {
+                PlayerOsd(
+                    aspectRatioMode = uiState.aspectRatioMode,
+                    bufferProfile = uiState.bufferProfile,
+                    audioTracks = uiState.audioTracks,
+                    subtitleTracks = uiState.subtitleTracks,
+                    subtitlesDisabled = uiState.subtitlesDisabled,
+                    onCycleAspectRatio = viewModel::cycleAspectRatio,
+                    onCycleBufferProfile = viewModel::cycleBufferProfile,
+                    onSelectAudioTrack = viewModel::selectAudioTrack,
+                    onSelectSubtitleTrack = viewModel::selectSubtitleTrack,
+                    onDisableSubtitles = viewModel::disableSubtitles,
+                    onOpenAddPlaylist = viewModel::openImportUrlDialog,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
+            ActiveOverlay.ImportUrlDialog -> {
+                ImportUrlDialog(
+                    importState = uiState.importState,
+                    onImport = viewModel::importPlaylistFromUrl,
+                    onDismiss = viewModel::closeOverlay,
+                )
+            }
+            is ActiveOverlay.ChannelContextMenu -> {
+                ChannelContextDialog(
+                    channel = overlay.channel,
+                    isFavorite = uiState.favoriteChannels.any { it.id == overlay.channel.id },
+                    onToggleFavorite = { viewModel.toggleFavorite(overlay.channel) },
+                    onHide = { viewModel.hideChannel(overlay.channel) },
+                    onDismiss = viewModel::openDrawer,
+                )
+            }
+        }
+
+        // Non-intrusive top-right toast feedback
+        uiState.toastMessage?.let { msg ->
+            Text(
+                text = msg,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(horizontal = 36.dp, vertical = 28.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xDD151C2B))
+                    .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun StatusPill(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = text,
+        fontSize = 18.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0xCC0B0F19))
+            .padding(horizontal = 24.dp, vertical = 14.dp),
+    )
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun ErrorOverlay(
+    message: String,
+    onRetry: () -> Unit,
+    onOpenChannels: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .width(440.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xE6151C2B))
+            .border(1.dp, MaterialTheme.colorScheme.error, RoundedCornerShape(16.dp))
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = "Playback Error",
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.error,
+        )
+        Text(
+            text = message,
+            fontSize = 15.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        CompactTvButton(label = "Retry Stream", onClick = onRetry)
+        CompactTvButton(label = "Open Channel List", onClick = onOpenChannels)
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun ChannelContextDialog(
+    channel: ChannelEntity,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
+    onHide: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val firstFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { firstFocus.requestFocus() } }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xB306090F)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .width(360.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color(0xFF151C2B))
+                .border(1.dp, Color(0xFF334155), RoundedCornerShape(16.dp))
+                .padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = channel.name,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            CompactTvButton(
+                label = if (isFavorite) "Remove from Favorites" else "Add to Favorites",
+                onClick = onToggleFavorite,
+                modifier = Modifier.focusRequester(firstFocus),
+            )
+            CompactTvButton(label = "Hide Channel", onClick = onHide)
+            CompactTvButton(label = "Back", onClick = onDismiss)
+        }
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun CompactTvButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        onClick = onClick,
+        modifier = modifier.width(260.dp),
+        shape = CardDefaults.shape(RoundedCornerShape(10.dp)),
+        colors = CardDefaults.colors(
+            containerColor = Color(0xFF1E293B),
+            focusedContainerColor = Color(0xFF0284C7),
+        ),
+        border = CardDefaults.border(
+            focusedBorder = Border(
+                border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
+                shape = RoundedCornerShape(10.dp),
+            ),
+        ),
+        scale = CardDefaults.scale(focusedScale = 1.03f),
+    ) {
+        Text(
+            text = label,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
+        )
+    }
+}

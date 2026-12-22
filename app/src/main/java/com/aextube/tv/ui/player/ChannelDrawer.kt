@@ -1,0 +1,242 @@
+package com.aextube.tv.ui.player
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Border
+import androidx.tv.material3.Card
+import androidx.tv.material3.CardDefaults
+import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import com.aextube.tv.data.db.ChannelEntity
+import com.aextube.tv.data.db.ChannelGroupEntity
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+fun ChannelDrawer(
+    playlistName: String,
+    groups: List<ChannelGroupEntity>,
+    selectedGroupKey: DrawerGroupKey,
+    channels: List<ChannelEntity>,
+    currentChannelId: Long?,
+    onSelectGroup: (DrawerGroupKey) -> Unit,
+    onSelectChannel: (ChannelEntity) -> Unit,
+    onLongPressChannel: (ChannelEntity) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val firstChannelFocus = remember { FocusRequester() }
+    val firstGroupFocus = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        if (channels.isNotEmpty()) {
+            runCatching { firstChannelFocus.requestFocus() }
+        } else {
+            runCatching { firstGroupFocus.requestFocus() }
+        }
+    }
+
+    val groupItems = remember(groups) {
+        buildList {
+            add(DrawerGroupKey.All to "All Channels")
+            add(DrawerGroupKey.Favorites to "Favorites")
+            add(DrawerGroupKey.Recent to "Recent")
+            groups.forEach { add(DrawerGroupKey.Group(it.id, it.name) to it.name) }
+        }
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxHeight()
+            .width(580.dp)
+            .background(Color(0xEB0B0F19))
+            .padding(start = 32.dp, top = 28.dp, bottom = 28.dp, end = 20.dp),
+    ) {
+        // Left Column: Groups
+        Column(
+            modifier = Modifier
+                .width(190.dp)
+                .fillMaxHeight(),
+        ) {
+            Text(
+                text = playlistName,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                items(groupItems, key = { it.first.toString() }) { (key, label) ->
+                    val isSelected = key == selectedGroupKey
+                    Card(
+                        onClick = { onSelectGroup(key) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(
+                                if (key == DrawerGroupKey.All) Modifier.focusRequester(firstGroupFocus)
+                                else Modifier,
+                            ),
+                        shape = CardDefaults.shape(RoundedCornerShape(10.dp)),
+                        colors = CardDefaults.colors(
+                            containerColor = if (isSelected) Color(0xFF1E3A5F) else Color(0xFF141B29),
+                            focusedContainerColor = Color(0xFF254B7A),
+                        ),
+                        border = CardDefaults.border(
+                            focusedBorder = Border(
+                                border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
+                                shape = RoundedCornerShape(10.dp),
+                            ),
+                        ),
+                        scale = CardDefaults.scale(focusedScale = 1.02f),
+                    ) {
+                        Text(
+                            text = label,
+                            fontSize = 15.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.width(16.dp))
+
+        // Right Column: Channels
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight(),
+        ) {
+            Text(
+                text = "${channels.size} Channels  •  Hold OK for options",
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+
+            if (channels.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "No channels in this list",
+                        fontSize = 16.sp,
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
+                }
+            } else {
+                val context = LocalContext.current
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    items(channels, key = { it.id }) { channel ->
+                        val isPlaying = channel.id == currentChannelId
+                        val isFirst = channel.id == channels.firstOrNull()?.id
+                        Card(
+                            onClick = { onSelectChannel(channel) },
+                            onLongClick = { onLongPressChannel(channel) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(if (isFirst) Modifier.focusRequester(firstChannelFocus) else Modifier),
+                            shape = CardDefaults.shape(RoundedCornerShape(10.dp)),
+                            colors = CardDefaults.colors(
+                                containerColor = if (isPlaying) Color(0xFF16324F) else Color(0xFF151C2B),
+                                focusedContainerColor = Color(0xFF233554),
+                            ),
+                            border = CardDefaults.border(
+                                focusedBorder = Border(
+                                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
+                                    shape = RoundedCornerShape(10.dp),
+                                ),
+                            ),
+                            scale = CardDefaults.scale(focusedScale = 1.02f),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = channel.channelNumber.toString(),
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.width(42.dp),
+                                )
+
+                                if (!channel.logoUrl.isNullOrBlank()) {
+                                    AsyncImage(
+                                        model = ImageRequest.Builder(context)
+                                            .data(channel.logoUrl)
+                                            .size(72, 72)
+                                            .build(),
+                                        contentDescription = channel.name,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(Color(0x22FFFFFF)),
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                }
+
+                                Text(
+                                    text = channel.name,
+                                    fontSize = 16.sp,
+                                    fontWeight = if (isPlaying) FontWeight.Bold else FontWeight.Normal,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
