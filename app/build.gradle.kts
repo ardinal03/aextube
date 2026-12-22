@@ -16,8 +16,8 @@ android {
         applicationId = "com.aextube.tv"
         minSdk = 23
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0-m2"
+        versionCode = 4
+        versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

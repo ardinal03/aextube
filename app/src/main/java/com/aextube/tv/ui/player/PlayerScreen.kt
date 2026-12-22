@@ -48,6 +48,9 @@ import com.aextube.tv.ui.epg.EpgGridOverlay
 import com.aextube.tv.ui.onboarding.ImportUrlDialog
 import com.aextube.tv.ui.onboarding.LanUploadOverlay
 import com.aextube.tv.ui.onboarding.LocalFileBrowserDialog
+import com.aextube.tv.ui.search.SearchOverlay
+import com.aextube.tv.ui.settings.ParentalPinDialog
+import com.aextube.tv.ui.settings.SettingsOverlay
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -72,9 +75,23 @@ fun PlayerScreen(
         }
     }
 
+    LaunchedEffect(uiState.shouldExitForSleepTimer) {
+        if (uiState.shouldExitForSleepTimer) {
+            (context as? Activity)?.finish()
+        }
+    }
+
     BackHandler {
         when (uiState.overlay) {
             is ActiveOverlay.ChannelContextMenu -> viewModel.openDrawer()
+            is ActiveOverlay.PinPrompt -> {
+                val mode = uiState.overlay.mode
+                if (mode is PinPromptMode.UnlockChannel) {
+                    viewModel.closeOverlay()
+                } else {
+                    viewModel.openSettings()
+                }
+            }
             ActiveOverlay.None -> {
                 val now = System.currentTimeMillis()
                 if (now - lastBackPressMs < 2_500L) {
@@ -112,10 +129,32 @@ fun PlayerScreen(
                             viewModel.openEpgGrid()
                             return@onPreviewKeyEvent true
                         }
+                        KeyEvent.KEYCODE_SEARCH -> {
+                            viewModel.openSearch()
+                            return@onPreviewKeyEvent true
+                        }
                         KeyEvent.KEYCODE_LAST_CHANNEL -> {
                             viewModel.quickRecall()
                             return@onPreviewKeyEvent true
                         }
+                        in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> {
+                            val digit = ('0'.code + (code - KeyEvent.KEYCODE_0)).toChar()
+                            viewModel.onNumericDigit(digit)
+                            return@onPreviewKeyEvent true
+                        }
+                        in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 -> {
+                            val digit = ('0'.code + (code - KeyEvent.KEYCODE_NUMPAD_0)).toChar()
+                            viewModel.onNumericDigit(digit)
+                            return@onPreviewKeyEvent true
+                        }
+                    }
+
+                    // If user typed digits and presses OK, jump immediately
+                    if (uiState.numericZapBuffer.isNotEmpty() &&
+                        (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER)
+                    ) {
+                        viewModel.commitNumericZapNow()
+                        return@onPreviewKeyEvent true
                     }
 
                     // Do not intercept D-Pad/OK when ErrorOverlay is showing its buttons
@@ -238,9 +277,12 @@ fun PlayerScreen(
                     selectedGroupKey = uiState.selectedGroupKey,
                     channels = uiState.drawerChannels,
                     currentChannelId = uiState.currentChannel?.id,
+                    lockedChannelIds = uiState.lockedChannelIds,
                     onSelectGroup = viewModel::selectDrawerGroup,
                     onSelectChannel = { viewModel.tuneChannel(it, showBanner = true) },
                     onLongPressChannel = viewModel::openChannelContextMenu,
+                    onOpenSearch = viewModel::openSearch,
+                    onOpenSettings = viewModel::openSettings,
                     modifier = Modifier.align(Alignment.CenterStart),
                 )
             }
@@ -249,14 +291,17 @@ fun PlayerScreen(
                     channelTitle = uiState.currentChannel?.let { "${it.channelNumber}. ${it.name}" },
                     canRefreshPlaylist = uiState.activePlaylist?.sourceType == "URL",
                     healthScan = uiState.healthScan,
+                    sleepTimerMinutesRemaining = uiState.sleepTimerMinutesRemaining,
                     aspectRatioMode = uiState.aspectRatioMode,
                     bufferProfile = uiState.bufferProfile,
                     audioTracks = uiState.audioTracks,
                     subtitleTracks = uiState.subtitleTracks,
                     subtitlesDisabled = uiState.subtitlesDisabled,
                     onOpenEpgGuide = viewModel::openEpgGrid,
+                    onOpenSearch = viewModel::openSearch,
                     onCycleAspectRatio = viewModel::cycleAspectRatio,
                     onCycleBufferProfile = viewModel::cycleBufferProfile,
+                    onCycleSleepTimer = viewModel::cycleSleepTimer,
                     onSelectAudioTrack = viewModel::selectAudioTrack,
                     onSelectSubtitleTrack = viewModel::selectSubtitleTrack,
                     onDisableSubtitles = viewModel::disableSubtitles,
@@ -264,8 +309,69 @@ fun PlayerScreen(
                     onToggleHealthScan = { viewModel.toggleHealthScan() },
                     onRefreshPlaylist = viewModel::refreshActivePlaylist,
                     onOpenLanUpload = viewModel::openLanUpload,
-                    onOpenAddUrl = viewModel::openImportUrlDialog,
+                    onOpenSettings = viewModel::openSettings,
                     modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
+            ActiveOverlay.Search -> {
+                SearchOverlay(
+                    channels = uiState.allVisibleChannels,
+                    onSelectChannel = { viewModel.tuneChannel(it, showBanner = true) },
+                    onDismiss = viewModel::closeOverlay,
+                )
+            }
+            ActiveOverlay.Settings -> {
+                SettingsOverlay(
+                    playlists = uiState.playlists,
+                    activePlaylistId = uiState.activePlaylist?.id,
+                    allGroups = uiState.allGroups,
+                    hiddenChannels = uiState.hiddenChannels,
+                    bufferProfile = uiState.bufferProfile,
+                    aspectRatioMode = uiState.aspectRatioMode,
+                    sleepTimerMinutesRemaining = uiState.sleepTimerMinutesRemaining,
+                    autoResumeLastChannel = uiState.autoResumeLastChannel,
+                    autoBootEnabled = uiState.autoBootEnabled,
+                    autoRefreshHours = uiState.autoRefreshHours,
+                    hasParentalPin = uiState.hasParentalPin,
+                    onSelectPlaylist = viewModel::switchPlaylist,
+                    onDeletePlaylist = viewModel::deletePlaylist,
+                    onOpenAddUrl = viewModel::openImportUrlDialog,
+                    onOpenLanUpload = viewModel::openLanUpload,
+                    onOpenLocalBrowser = viewModel::openLocalFileBrowser,
+                    onRefreshPlaylist = viewModel::refreshActivePlaylist,
+                    onScanDeadChannels = { recheck -> viewModel.toggleHealthScan(recheck) },
+                    onToggleGroupHidden = viewModel::toggleGroupHidden,
+                    onToggleGroupLocked = viewModel::toggleGroupLocked,
+                    onUnhideChannel = viewModel::unhideChannel,
+                    onUnhideAllChannels = viewModel::unhideAllChannels,
+                    onCycleBufferProfile = viewModel::cycleBufferProfile,
+                    onCycleAspectRatio = viewModel::cycleAspectRatio,
+                    onCycleSleepTimer = viewModel::cycleSleepTimer,
+                    onToggleAutoResume = viewModel::toggleAutoResume,
+                    onSetAutoBoot = viewModel::setAutoBoot,
+                    onCycleAutoRefreshHours = viewModel::cycleAutoRefreshHours,
+                    onRequestSetPin = viewModel::requestSetOrChangePin,
+                    onRequestRemovePin = viewModel::requestDisablePin,
+                    onDismiss = viewModel::closeOverlay,
+                )
+            }
+            is ActiveOverlay.PinPrompt -> {
+                val (title, subtitle) = when (val mode = overlay.mode) {
+                    is PinPromptMode.UnlockChannel -> "Locked Channel" to "Enter 4-digit PIN to watch ${mode.channel.name}"
+                    PinPromptMode.VerifyBeforeChange -> "Current PIN" to "Enter your current 4-digit PIN"
+                    PinPromptMode.VerifyBeforeDisable -> "Disable Parental PIN" to "Enter your current 4-digit PIN to disable"
+                    PinPromptMode.SetNewPin -> "Set 4-Digit PIN" to "Choose a new 4-digit Parental PIN"
+                    is PinPromptMode.ConfirmNewPin -> "Confirm PIN" to "Re-enter the 4-digit PIN to confirm"
+                }
+                ParentalPinDialog(
+                    title = title,
+                    subtitle = subtitle,
+                    errorMessage = overlay.errorMessage,
+                    onPinComplete = viewModel::onPinEntered,
+                    onDismiss = {
+                        if (overlay.mode is PinPromptMode.UnlockChannel) viewModel.closeOverlay()
+                        else viewModel.openSettings()
+                    },
                 )
             }
             ActiveOverlay.EpgGrid -> {
@@ -310,11 +416,43 @@ fun PlayerScreen(
                 ChannelContextDialog(
                     channel = overlay.channel,
                     isFavorite = uiState.favoriteChannels.any { it.id == overlay.channel.id },
+                    isLocked = overlay.channel.id in uiState.lockedChannelIds,
                     onToggleFavorite = { viewModel.toggleFavorite(overlay.channel) },
+                    onToggleLock = { viewModel.toggleChannelLock(overlay.channel) },
                     onHide = { viewModel.hideChannel(overlay.channel) },
                     onDismiss = viewModel::openDrawer,
                 )
             }
+        }
+
+        // Numeric 0-9 Zapping Buffer (top-right)
+        if (uiState.numericZapBuffer.isNotEmpty()) {
+            Text(
+                text = "CH ${uiState.numericZapBuffer}_",
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(horizontal = 36.dp, vertical = 28.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xE60B0F19))
+                    .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
+            )
+        }
+
+        // Sleep Timer 60-second Warning Banner (top-center)
+        val remSec = uiState.sleepTimerRemainingSeconds
+        if (remSec != null && remSec in 1..60) {
+            SleepTimerWarningBanner(
+                remainingSeconds = remSec,
+                onExtend15m = viewModel::extendSleepTimer15m,
+                onCancel = viewModel::cancelSleepTimer,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 24.dp),
+            )
         }
 
         // Floating dead-channel health scan progress indicator (top-left)
@@ -463,10 +601,64 @@ private fun ErrorOverlay(
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
+private fun SleepTimerWarningBanner(
+    remainingSeconds: Int,
+    onExtend15m: () -> Unit,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    androidx.compose.foundation.layout.Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0xF0151C2B))
+            .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = "Sleep Timer: ${remainingSeconds}s left",
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        TvFocusCard(
+            onClick = onExtend15m,
+            containerColor = Color(0xFF0284C7),
+            focusedContainerColor = Color(0xFF38BDF8),
+        ) {
+            Text(
+                text = "+15 min",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFF04101B),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+        }
+        TvFocusCard(
+            onClick = onCancel,
+            containerColor = Color(0xFF334155),
+            focusedContainerColor = Color(0xFF475569),
+        ) {
+            Text(
+                text = "Cancel",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
 private fun ChannelContextDialog(
     channel: ChannelEntity,
     isFavorite: Boolean,
+    isLocked: Boolean,
     onToggleFavorite: () -> Unit,
+    onToggleLock: () -> Unit,
     onHide: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -498,6 +690,10 @@ private fun ChannelContextDialog(
                 label = if (isFavorite) "Remove from Favorites" else "Add to Favorites",
                 onClick = onToggleFavorite,
                 modifier = Modifier.focusRequester(firstFocus),
+            )
+            CompactTvButton(
+                label = if (isLocked) "Unlock Channel (PIN)" else "Lock Channel with PIN",
+                onClick = onToggleLock,
             )
             CompactTvButton(label = "Hide Channel", onClick = onHide)
             CompactTvButton(label = "Back", onClick = onDismiss)

@@ -47,14 +47,17 @@ fun PlayerOsd(
     channelTitle: String?,
     canRefreshPlaylist: Boolean,
     healthScan: HealthScanProgress?,
+    sleepTimerMinutesRemaining: Int?,
     aspectRatioMode: AspectRatioMode,
     bufferProfile: BufferProfile,
     audioTracks: List<TrackOption>,
     subtitleTracks: List<TrackOption>,
     subtitlesDisabled: Boolean,
     onOpenEpgGuide: () -> Unit,
+    onOpenSearch: () -> Unit,
     onCycleAspectRatio: () -> Unit,
     onCycleBufferProfile: () -> Unit,
+    onCycleSleepTimer: () -> Unit,
     onSelectAudioTrack: (TrackOption) -> Unit,
     onSelectSubtitleTrack: (TrackOption) -> Unit,
     onDisableSubtitles: () -> Unit,
@@ -62,7 +65,7 @@ fun PlayerOsd(
     onToggleHealthScan: () -> Unit,
     onRefreshPlaylist: () -> Unit,
     onOpenLanUpload: () -> Unit,
-    onOpenAddUrl: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var subPanel by remember { mutableStateOf(OsdSubPanel.NONE) }
@@ -102,6 +105,12 @@ fun PlayerOsd(
             }
             item {
                 OsdActionPill(
+                    label = "Search",
+                    onClick = onOpenSearch,
+                )
+            }
+            item {
+                OsdActionPill(
                     label = "Audio (${audioTracks.size})",
                     highlighted = subPanel == OsdSubPanel.AUDIO,
                     onClick = {
@@ -132,6 +141,13 @@ fun PlayerOsd(
             }
             item {
                 OsdActionPill(
+                    label = sleepTimerMinutesRemaining?.let { "Sleep: ${it}m" } ?: "Sleep: Off",
+                    highlighted = sleepTimerMinutesRemaining != null,
+                    onClick = onCycleSleepTimer,
+                )
+            }
+            item {
+                OsdActionPill(
                     label = "Prev Channel",
                     onClick = onQuickRecall,
                 )
@@ -142,7 +158,7 @@ fun PlayerOsd(
                     label = if (isScanning) {
                         "Stop Scan (${healthScan.checked}/${healthScan.total})"
                     } else {
-                        "Scan Dead Channels"
+                        "Scan Dead"
                     },
                     highlighted = isScanning,
                     onClick = onToggleHealthScan,
@@ -151,21 +167,21 @@ fun PlayerOsd(
             if (canRefreshPlaylist) {
                 item {
                     OsdActionPill(
-                        label = "Refresh Playlist",
+                        label = "Refresh List",
                         onClick = onRefreshPlaylist,
                     )
                 }
             }
             item {
                 OsdActionPill(
-                    label = "LAN QR Upload",
+                    label = "LAN QR",
                     onClick = onOpenLanUpload,
                 )
             }
             item {
                 OsdActionPill(
-                    label = "+ Add URL",
-                    onClick = onOpenAddUrl,
+                    label = "Settings",
+                    onClick = onOpenSettings,
                 )
             }
         }

@@ -84,6 +84,42 @@ interface ChannelDao {
     )
     fun observeAllVisibleChannels(playlistId: Long): Flow<List<ChannelEntity>>
 
+    @Query("SELECT * FROM channel_groups WHERE playlistId = :playlistId ORDER BY sortOrder ASC")
+    fun observeAllGroups(playlistId: Long): Flow<List<ChannelGroupEntity>>
+
+    @Query("UPDATE channel_groups SET isHidden = :isHidden WHERE id = :groupId")
+    suspend fun setGroupHidden(groupId: Long, isHidden: Boolean)
+
+    @Query("UPDATE channel_groups SET isLocked = :isLocked WHERE id = :groupId")
+    suspend fun setGroupLocked(groupId: Long, isLocked: Boolean)
+
+    @Query(
+        """
+        SELECT c.* FROM channels c
+        INNER JOIN channel_overrides o ON c.id = o.channelId
+        WHERE c.playlistId = :playlistId AND o.isHidden = 1
+        ORDER BY c.channelNumber ASC, c.id ASC
+        """,
+    )
+    fun observeHiddenChannels(playlistId: Long): Flow<List<ChannelEntity>>
+
+    @Query(
+        """
+        SELECT channelId FROM channel_overrides
+        WHERE channelId IN (SELECT id FROM channels WHERE playlistId = :playlistId)
+          AND isLocked = 1
+        """,
+    )
+    fun observeLockedChannelIds(playlistId: Long): Flow<List<Long>>
+
+    @Query(
+        """
+        UPDATE channel_overrides SET isHidden = 0
+        WHERE channelId IN (SELECT id FROM channels WHERE playlistId = :playlistId)
+        """,
+    )
+    suspend fun unhideAllChannels(playlistId: Long)
+
     @Query("SELECT * FROM channels WHERE playlistId = :playlistId ORDER BY channelNumber ASC, id ASC")
     suspend fun getAllByPlaylist(playlistId: Long): List<ChannelEntity>
 

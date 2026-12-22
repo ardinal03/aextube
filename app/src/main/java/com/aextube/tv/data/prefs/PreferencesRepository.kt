@@ -78,11 +78,27 @@ class PreferencesRepository @Inject constructor(
         context.aexTubeDataStore.edit { it[Keys.AUTO_BOOT_ENABLED] = enabled }
     }
 
+    suspend fun setAutoResumeLastChannel(enabled: Boolean) {
+        context.aexTubeDataStore.edit { it[Keys.AUTO_RESUME_LAST_CHANNEL] = enabled }
+    }
+
     suspend fun setBufferProfile(profile: BufferProfile) {
         context.aexTubeDataStore.edit { it[Keys.BUFFER_PROFILE] = profile.name }
     }
 
     suspend fun setDefaultAspectRatio(mode: AspectRatioMode) {
         context.aexTubeDataStore.edit { it[Keys.DEFAULT_ASPECT_RATIO] = mode.name }
+    }
+
+    suspend fun setSleepTimerDefaultMinutes(minutes: Int) {
+        context.aexTubeDataStore.edit { it[Keys.SLEEP_TIMER_DEFAULT_MINUTES] = minutes }
+    }
+
+    suspend fun setParentalPinHash(hash: String) {
+        context.aexTubeDataStore.edit { it[Keys.PARENTAL_PIN_HASH] = hash }
+    }
+
+    suspend fun setAutoRefreshIntervalHours(hours: Int) {
+        context.aexTubeDataStore.edit { it[Keys.EPG_REFRESH_INTERVAL_HOURS] = hours }
     }
 }

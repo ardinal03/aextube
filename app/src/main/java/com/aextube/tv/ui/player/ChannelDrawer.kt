@@ -55,9 +55,12 @@ fun ChannelDrawer(
     selectedGroupKey: DrawerGroupKey,
     channels: List<ChannelEntity>,
     currentChannelId: Long?,
+    lockedChannelIds: Set<Long>,
     onSelectGroup: (DrawerGroupKey) -> Unit,
     onSelectChannel: (ChannelEntity) -> Unit,
     onLongPressChannel: (ChannelEntity) -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val targetChannelFocus = remember { FocusRequester() }
@@ -111,7 +114,43 @@ fun ChannelDrawer(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                TvFocusCard(
+                    onClick = onOpenSearch,
+                    modifier = Modifier.weight(1f),
+                    containerColor = Color(0xFF1E293B),
+                    focusedContainerColor = Color(0xFF0284C7),
+                    focusedScale = 1.02f,
+                ) {
+                    Text(
+                        text = "Search",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    )
+                }
+                TvFocusCard(
+                    onClick = onOpenSettings,
+                    modifier = Modifier.weight(1f),
+                    containerColor = Color(0xFF1E293B),
+                    focusedContainerColor = Color(0xFF0284C7),
+                    focusedScale = 1.02f,
+                ) {
+                    Text(
+                        text = "Settings",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.fillMaxSize(),
@@ -231,7 +270,7 @@ fun ChannelDrawer(
                                 }
 
                                 Text(
-                                    text = channel.name,
+                                    text = if (channel.id in lockedChannelIds) "🔒 ${channel.name}" else channel.name,
                                     fontSize = 16.sp,
                                     fontWeight = if (isPlaying) FontWeight.Bold else FontWeight.Normal,
                                     color = MaterialTheme.colorScheme.onSurface,

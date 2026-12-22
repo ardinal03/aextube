@@ -6,11 +6,13 @@ import android.provider.OpenableColumns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.exoplayer.ExoPlayer
+import com.aextube.tv.app.worker.PlaylistRefreshWorker
 import com.aextube.tv.data.db.ChannelEntity
 import com.aextube.tv.data.db.ChannelGroupEntity
 import com.aextube.tv.data.db.EpgProgramEntity
 import com.aextube.tv.data.db.PlaylistEntity
 import com.aextube.tv.data.lan.LanActionResult
+import com.aextube.tv.data.prefs.PinHasher
 import com.aextube.tv.data.prefs.PreferencesRepository
 import com.aextube.tv.data.repository.ChannelHealthScanner
 import com.aextube.tv.data.repository.EpgRepository
@@ -26,6 +28,7 @@ import com.aextube.tv.player.PlaybackStatus
 import com.aextube.tv.player.StreamMediaInfo
 import com.aextube.tv.player.TrackOption
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -52,16 +55,27 @@ sealed interface DrawerGroupKey {
     data class Group(val id: Long, val name: String) : DrawerGroupKey
 }
 
+sealed interface PinPromptMode {
+    data class UnlockChannel(val channel: ChannelEntity) : PinPromptMode
+    data object VerifyBeforeChange : PinPromptMode
+    data object VerifyBeforeDisable : PinPromptMode
+    data object SetNewPin : PinPromptMode
+    data class ConfirmNewPin(val firstPin: String) : PinPromptMode
+}
+
 sealed interface ActiveOverlay {
     data object None : ActiveOverlay
     data object ZapBanner : ActiveOverlay
     data object ChannelDrawer : ActiveOverlay
     data object PlayerOsd : ActiveOverlay
     data object EpgGrid : ActiveOverlay
+    data object Search : ActiveOverlay
+    data object Settings : ActiveOverlay
     data object ImportUrlDialog : ActiveOverlay
     data object LanUpload : ActiveOverlay
     data object LocalFileBrowser : ActiveOverlay
     data class ChannelContextMenu(val channel: ChannelEntity) : ActiveOverlay
+    data class PinPrompt(val mode: PinPromptMode, val errorMessage: String? = null) : ActiveOverlay
 }
 
 sealed interface ImportUiState {
@@ -72,18 +86,29 @@ sealed interface ImportUiState {
 
 data class PlayerUiState(
     val isLoadingInitial: Boolean = true,
+    val playlists: List<PlaylistEntity> = emptyList(),
     val activePlaylist: PlaylistEntity? = null,
     val groups: List<ChannelGroupEntity> = emptyList(),
+    val allGroups: List<ChannelGroupEntity> = emptyList(),
     val selectedGroupKey: DrawerGroupKey = DrawerGroupKey.All,
     val allVisibleChannels: List<ChannelEntity> = emptyList(),
     val favoriteChannels: List<ChannelEntity> = emptyList(),
     val recentChannels: List<ChannelEntity> = emptyList(),
+    val hiddenChannels: List<ChannelEntity> = emptyList(),
+    val lockedChannelIds: Set<Long> = emptySet(),
     val currentChannel: ChannelEntity? = null,
     val nowNext: NowNextPrograms = NowNextPrograms(),
     val epgWindowStartMs: Long = floorToHalfHour(System.currentTimeMillis()),
     val epgProgramsByChannel: Map<Long, List<EpgProgramEntity>> = emptyMap(),
     val isSyncingEpg: Boolean = false,
     val healthScan: HealthScanProgress? = null,
+    val numericZapBuffer: String = "",
+    val sleepTimerRemainingSeconds: Int? = null,
+    val shouldExitForSleepTimer: Boolean = false,
+    val autoResumeLastChannel: Boolean = true,
+    val autoBootEnabled: Boolean = false,
+    val autoRefreshHours: Int = 24,
+    val parentalPinHash: String = "",
     val playbackStatus: PlaybackStatus = PlaybackStatus.Idle,
     val mediaInfo: StreamMediaInfo = StreamMediaInfo(),
     val audioTracks: List<TrackOption> = emptyList(),
@@ -96,6 +121,10 @@ data class PlayerUiState(
     val toastMessage: String? = null,
 ) {
     val hasPlaylist: Boolean get() = activePlaylist != null
+    val hasParentalPin: Boolean get() = parentalPinHash.isNotBlank()
+
+    val sleepTimerMinutesRemaining: Int?
+        get() = sleepTimerRemainingSeconds?.let { (it + 59) / 60 }
 
     val drawerChannels: List<ChannelEntity>
         get() = when (val key = selectedGroupKey) {
@@ -119,6 +148,7 @@ private fun floorToHalfHour(epochMs: Long): Long {
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class PlayerViewModel @Inject constructor(
+    @param:ApplicationContext private val appContext: Context,
     private val playlistRepository: PlaylistRepository,
     private val epgRepository: EpgRepository,
     private val channelHealthScanner: ChannelHealthScanner,
@@ -135,26 +165,39 @@ class PlayerViewModel @Inject constructor(
     private var watchHistoryRecordJob: Job? = null
     private var toastClearJob: Job? = null
     private var healthScanJob: Job? = null
+    private var numericZapJob: Job? = null
+    private var sleepTimerJob: Job? = null
     private var hasAutoTunedForPlaylistId: Long? = null
+    private var parentalUnlockedUntilMs: Long = 0L
+    private var zapDigitTimeoutMs: Long = 1500L
+    private var parentalUnlockMinutes: Int = 30
 
     init {
         playerController.attachScope(viewModelScope, BufferProfile.BALANCED)
 
         viewModelScope.launch {
-            val initialPrefs = preferencesRepository.getSnapshot()
-            _uiState.update {
-                it.copy(
-                    aspectRatioMode = initialPrefs.defaultAspectRatio,
-                    bufferProfile = initialPrefs.bufferProfile,
-                )
-            }
-            if (initialPrefs.bufferProfile != BufferProfile.BALANCED) {
-                playerController.updateBufferProfile(initialPrefs.bufferProfile)
+            preferencesRepository.preferencesFlow.collect { prefs ->
+                zapDigitTimeoutMs = prefs.zapDigitTimeoutMs.toLong()
+                parentalUnlockMinutes = prefs.parentalUnlockMinutes
+                val prevBuffer = _uiState.value.bufferProfile
+                _uiState.update {
+                    it.copy(
+                        aspectRatioMode = prefs.defaultAspectRatio,
+                        bufferProfile = prefs.bufferProfile,
+                        autoResumeLastChannel = prefs.autoResumeLastChannel,
+                        autoBootEnabled = prefs.autoBootEnabled,
+                        autoRefreshHours = prefs.epgRefreshIntervalHours,
+                        parentalPinHash = prefs.parentalPinHash,
+                    )
+                }
+                if (prefs.bufferProfile != prevBuffer) {
+                    playerController.updateBufferProfile(prefs.bufferProfile)
+                }
             }
         }
 
         observePlayerController()
-        observeActivePlaylistAndChannels()
+        observePlaylistsAndChannels()
     }
 
     private fun observePlayerController() {
@@ -181,20 +224,43 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
-    private fun observeActivePlaylistAndChannels() {
+    private fun observePlaylistsAndChannels() {
+        viewModelScope.launch {
+            playlistRepository.observePlaylists().collect { list ->
+                _uiState.update { it.copy(playlists = list) }
+            }
+        }
+
         viewModelScope.launch {
             playlistRepository.observeActivePlaylist()
                 .flatMapLatest { playlist ->
                     if (playlist == null) {
-                        flowOf(PlaylistDataBundle(null, emptyList(), emptyList(), emptyList(), emptyList()))
+                        flowOf(PlaylistDataBundle.empty())
                     } else {
-                        combine(
+                        val primary = combine(
                             playlistRepository.observeVisibleGroups(playlist.id),
+                            playlistRepository.observeAllGroups(playlist.id),
                             playlistRepository.observeAllVisibleChannels(playlist.id),
                             playlistRepository.observeFavorites(playlist.id),
                             playlistRepository.observeRecent(playlist.id),
-                        ) { groups, all, favs, recent ->
-                            PlaylistDataBundle(playlist, groups, all, favs, recent)
+                        ) { visibleGroups, allGroups, allChannels, favs, recent ->
+                            PrimaryChannelsBundle(visibleGroups, allGroups, allChannels, favs, recent)
+                        }
+                        combine(
+                            primary,
+                            playlistRepository.observeHiddenChannels(playlist.id),
+                            playlistRepository.observeLockedChannelIds(playlist.id),
+                        ) { prim, hidden, lockedIds ->
+                            PlaylistDataBundle(
+                                playlist = playlist,
+                                visibleGroups = prim.visibleGroups,
+                                allGroups = prim.allGroups,
+                                allChannels = prim.allChannels,
+                                favorites = prim.favorites,
+                                recent = prim.recent,
+                                hiddenChannels = hidden,
+                                lockedChannelIds = lockedIds.toSet(),
+                            )
                         }
                     }
                 }
@@ -203,10 +269,13 @@ class PlayerViewModel @Inject constructor(
                         it.copy(
                             isLoadingInitial = false,
                             activePlaylist = bundle.playlist,
-                            groups = bundle.groups,
+                            groups = bundle.visibleGroups,
+                            allGroups = bundle.allGroups,
                             allVisibleChannels = bundle.allChannels,
                             favoriteChannels = bundle.favorites,
                             recentChannels = bundle.recent,
+                            hiddenChannels = bundle.hiddenChannels,
+                            lockedChannelIds = bundle.lockedChannelIds,
                         )
                     }
 
@@ -216,23 +285,49 @@ class PlayerViewModel @Inject constructor(
                         hasAutoTunedForPlaylistId != playlist.id
                     ) {
                         hasAutoTunedForPlaylistId = playlist.id
-                        autoTuneInitialChannel(bundle.allChannels)
+                        autoTuneInitialChannel(bundle.allChannels, bundle.lockedChannelIds, bundle.allGroups)
                     }
                 }
         }
     }
 
-    private suspend fun autoTuneInitialChannel(channels: List<ChannelEntity>) {
+    private suspend fun autoTuneInitialChannel(
+        channels: List<ChannelEntity>,
+        lockedIds: Set<Long>,
+        allGroups: List<ChannelGroupEntity>,
+    ) {
         val prefs = preferencesRepository.getSnapshot()
-        val target = if (prefs.autoResumeLastChannel && prefs.lastChannelId != -1L) {
-            channels.firstOrNull { it.id == prefs.lastChannelId } ?: channels.first()
+        val lockedGroupIds = allGroups.filter { it.isLocked }.map { it.id }.toSet()
+        val candidate = if (prefs.autoResumeLastChannel && prefs.lastChannelId != -1L) {
+            channels.firstOrNull { it.id == prefs.lastChannelId }
         } else {
-            channels.first()
+            null
         }
-        tuneChannel(target, showBanner = true)
+        val safeTarget = candidate?.takeUnless {
+            prefs.parentalPinHash.isNotBlank() && (it.id in lockedIds || it.groupId in lockedGroupIds)
+        } ?: channels.firstOrNull {
+            prefs.parentalPinHash.isBlank() || (it.id !in lockedIds && it.groupId !in lockedGroupIds)
+        } ?: channels.first()
+
+        tuneChannel(safeTarget, showBanner = true)
     }
 
-    fun tuneChannel(channel: ChannelEntity, showBanner: Boolean = true) {
+    fun isChannelParentalLocked(channel: ChannelEntity): Boolean {
+        val state = _uiState.value
+        if (!state.hasParentalPin) return false
+        if (System.currentTimeMillis() < parentalUnlockedUntilMs) return false
+        val groupLocked = state.allGroups.firstOrNull { it.id == channel.groupId }?.isLocked == true
+        return groupLocked || channel.id in state.lockedChannelIds
+    }
+
+    fun tuneChannel(channel: ChannelEntity, showBanner: Boolean = true, bypassPin: Boolean = false) {
+        if (!bypassPin && isChannelParentalLocked(channel)) {
+            _uiState.update {
+                it.copy(overlay = ActiveOverlay.PinPrompt(PinPromptMode.UnlockChannel(channel)))
+            }
+            return
+        }
+
         _uiState.update {
             it.copy(
                 currentChannel = channel,
@@ -273,6 +368,33 @@ class PlayerViewModel @Inject constructor(
         tuneChannel(channels[prevIdx], showBanner = true)
     }
 
+    fun onNumericDigit(digit: Char) {
+        if (digit !in '0'..'9') return
+        val current = _uiState.value.numericZapBuffer
+        val next = (current + digit).takeLast(4)
+        _uiState.update { it.copy(numericZapBuffer = next) }
+
+        numericZapJob?.cancel()
+        numericZapJob = viewModelScope.launch {
+            delay(zapDigitTimeoutMs)
+            commitNumericZapNow()
+        }
+    }
+
+    fun commitNumericZapNow() {
+        numericZapJob?.cancel()
+        val raw = _uiState.value.numericZapBuffer
+        if (raw.isEmpty()) return
+        _uiState.update { it.copy(numericZapBuffer = "") }
+        val num = raw.toIntOrNull() ?: return
+        val match = _uiState.value.allVisibleChannels.firstOrNull { it.channelNumber == num }
+        if (match != null) {
+            tuneChannel(match, showBanner = true)
+        } else {
+            showToast("Channel $num not found")
+        }
+    }
+
     fun quickRecall() {
         viewModelScope.launch {
             val prefs = preferencesRepository.getSnapshot()
@@ -289,6 +411,136 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
+    // --- Sleep Timer ---
+
+    fun cycleSleepTimer() {
+        val currentMin = _uiState.value.sleepTimerMinutesRemaining ?: 0
+        val presets = SLEEP_TIMER_PRESETS_MIN
+        val nextMin = presets.firstOrNull { it > currentMin } ?: 0
+        setSleepTimerMinutes(nextMin)
+    }
+
+    fun extendSleepTimer15m() {
+        val remSec = _uiState.value.sleepTimerRemainingSeconds ?: 0
+        startSleepTimerSeconds(remSec + 15 * 60)
+        showToast("Sleep Timer extended +15 min")
+    }
+
+    fun cancelSleepTimer() {
+        setSleepTimerMinutes(0)
+    }
+
+    private fun setSleepTimerMinutes(minutes: Int) {
+        if (minutes <= 0) {
+            sleepTimerJob?.cancel()
+            sleepTimerJob = null
+            _uiState.update { it.copy(sleepTimerRemainingSeconds = null) }
+            showToast("Sleep Timer: Off")
+            return
+        }
+        startSleepTimerSeconds(minutes * 60)
+        showToast("Sleep Timer: $minutes min")
+    }
+
+    private fun startSleepTimerSeconds(totalSeconds: Int) {
+        sleepTimerJob?.cancel()
+        _uiState.update { it.copy(sleepTimerRemainingSeconds = totalSeconds) }
+        sleepTimerJob = viewModelScope.launch {
+            var remaining = totalSeconds
+            while (remaining > 0) {
+                delay(1_000L)
+                remaining--
+                _uiState.update { it.copy(sleepTimerRemainingSeconds = remaining) }
+            }
+            playerController.release()
+            _uiState.update {
+                it.copy(
+                    sleepTimerRemainingSeconds = null,
+                    shouldExitForSleepTimer = true,
+                )
+            }
+        }
+    }
+
+    // --- Parental PIN ---
+
+    fun requestSetOrChangePin() {
+        val mode = if (_uiState.value.hasParentalPin) {
+            PinPromptMode.VerifyBeforeChange
+        } else {
+            PinPromptMode.SetNewPin
+        }
+        _uiState.update { it.copy(overlay = ActiveOverlay.PinPrompt(mode)) }
+    }
+
+    fun requestDisablePin() {
+        if (!_uiState.value.hasParentalPin) return
+        _uiState.update { it.copy(overlay = ActiveOverlay.PinPrompt(PinPromptMode.VerifyBeforeDisable)) }
+    }
+
+    fun onPinEntered(pin: String) {
+        val prompt = _uiState.value.overlay as? ActiveOverlay.PinPrompt ?: return
+        val storedHash = _uiState.value.parentalPinHash
+
+        when (val mode = prompt.mode) {
+            is PinPromptMode.UnlockChannel -> {
+                if (PinHasher.verify(pin, storedHash)) {
+                    parentalUnlockedUntilMs = System.currentTimeMillis() + parentalUnlockMinutes * 60_000L
+                    showToast("Parental lock unlocked (${parentalUnlockMinutes}m)")
+                    tuneChannel(mode.channel, showBanner = true, bypassPin = true)
+                } else {
+                    _uiState.update { it.copy(overlay = prompt.copy(errorMessage = "Incorrect PIN")) }
+                }
+            }
+            PinPromptMode.VerifyBeforeChange -> {
+                if (PinHasher.verify(pin, storedHash)) {
+                    _uiState.update { it.copy(overlay = ActiveOverlay.PinPrompt(PinPromptMode.SetNewPin)) }
+                } else {
+                    _uiState.update { it.copy(overlay = prompt.copy(errorMessage = "Incorrect current PIN")) }
+                }
+            }
+            PinPromptMode.VerifyBeforeDisable -> {
+                if (PinHasher.verify(pin, storedHash)) {
+                    viewModelScope.launch {
+                        preferencesRepository.setParentalPinHash("")
+                        parentalUnlockedUntilMs = 0L
+                        showToast("Parental PIN disabled")
+                        _uiState.update { it.copy(overlay = ActiveOverlay.Settings) }
+                    }
+                } else {
+                    _uiState.update { it.copy(overlay = prompt.copy(errorMessage = "Incorrect PIN")) }
+                }
+            }
+            PinPromptMode.SetNewPin -> {
+                if (PinHasher.isValidPinFormat(pin)) {
+                    _uiState.update {
+                        it.copy(overlay = ActiveOverlay.PinPrompt(PinPromptMode.ConfirmNewPin(pin)))
+                    }
+                }
+            }
+            is PinPromptMode.ConfirmNewPin -> {
+                if (pin == mode.firstPin) {
+                    viewModelScope.launch {
+                        preferencesRepository.setParentalPinHash(PinHasher.hash(pin))
+                        showToast("Parental PIN saved")
+                        _uiState.update { it.copy(overlay = ActiveOverlay.Settings) }
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            overlay = ActiveOverlay.PinPrompt(
+                                mode = PinPromptMode.SetNewPin,
+                                errorMessage = "PINs did not match — try again",
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // --- Overlays & Navigation ---
+
     fun selectDrawerGroup(key: DrawerGroupKey) {
         _uiState.update { it.copy(selectedGroupKey = key) }
     }
@@ -301,6 +553,16 @@ class PlayerViewModel @Inject constructor(
     fun openOsd() {
         bannerAutoHideJob?.cancel()
         _uiState.update { it.copy(overlay = ActiveOverlay.PlayerOsd) }
+    }
+
+    fun openSearch() {
+        bannerAutoHideJob?.cancel()
+        _uiState.update { it.copy(overlay = ActiveOverlay.Search) }
+    }
+
+    fun openSettings() {
+        bannerAutoHideJob?.cancel()
+        _uiState.update { it.copy(overlay = ActiveOverlay.Settings) }
     }
 
     fun openEpgGrid() {
@@ -354,9 +616,7 @@ class PlayerViewModel @Inject constructor(
                     loadEpgWindow(_uiState.value.epgWindowStartMs)
                     _uiState.value.currentChannel?.let { refreshNowNext(it) }
                 }
-                is EpgSyncResult.Failure -> {
-                    showToast(res.reason)
-                }
+                is EpgSyncResult.Failure -> showToast(res.reason)
             }
             _uiState.update { it.copy(isSyncingEpg = false) }
         }
@@ -395,6 +655,110 @@ class PlayerViewModel @Inject constructor(
     fun closeOverlay() {
         bannerAutoHideJob?.cancel()
         _uiState.update { it.copy(overlay = ActiveOverlay.None) }
+    }
+
+    // --- Settings & Channel Management ---
+
+    fun switchPlaylist(playlistId: Long) {
+        viewModelScope.launch {
+            hasAutoTunedForPlaylistId = null
+            playlistRepository.setActivePlaylist(playlistId)
+            _uiState.update {
+                it.copy(
+                    selectedGroupKey = DrawerGroupKey.All,
+                    overlay = ActiveOverlay.None,
+                )
+            }
+            showToast("Switched active playlist")
+        }
+    }
+
+    fun deletePlaylist(playlistId: Long) {
+        viewModelScope.launch {
+            val wasActive = _uiState.value.activePlaylist?.id == playlistId
+            playlistRepository.deletePlaylist(playlistId)
+            val remaining = _uiState.value.playlists.filter { it.id != playlistId }
+            if (wasActive) {
+                hasAutoTunedForPlaylistId = null
+                val next = remaining.firstOrNull()
+                if (next != null) {
+                    playlistRepository.setActivePlaylist(next.id)
+                } else {
+                    playerController.release()
+                    _uiState.update { it.copy(currentChannel = null, overlay = ActiveOverlay.None) }
+                }
+            }
+            showToast("Playlist deleted")
+        }
+    }
+
+    fun toggleGroupHidden(group: ChannelGroupEntity) {
+        viewModelScope.launch {
+            playlistRepository.setGroupHidden(group.id, !group.isHidden)
+        }
+    }
+
+    fun toggleGroupLocked(group: ChannelGroupEntity) {
+        if (!_uiState.value.hasParentalPin && !group.isLocked) {
+            showToast("Set a 4-digit Parental PIN first")
+            return
+        }
+        viewModelScope.launch {
+            playlistRepository.setGroupLocked(group.id, !group.isLocked)
+        }
+    }
+
+    fun unhideChannel(channelId: Long) {
+        viewModelScope.launch {
+            playlistRepository.unhideChannel(channelId)
+            showToast("Channel restored")
+        }
+    }
+
+    fun unhideAllChannels() {
+        val playlistId = _uiState.value.activePlaylist?.id ?: return
+        viewModelScope.launch {
+            playlistRepository.unhideAllChannels(playlistId)
+            showToast("All hidden channels restored")
+        }
+    }
+
+    fun toggleChannelLock(channel: ChannelEntity) {
+        if (!_uiState.value.hasParentalPin && channel.id !in _uiState.value.lockedChannelIds) {
+            showToast("Set a Parental PIN in Settings first")
+            return
+        }
+        viewModelScope.launch {
+            val nowLocked = playlistRepository.toggleChannelLock(channel.id)
+            showToast(if (nowLocked) "Locked with PIN" else "Unlocked channel")
+            _uiState.update { it.copy(overlay = ActiveOverlay.ChannelDrawer) }
+        }
+    }
+
+    fun toggleAutoResume() {
+        val next = !_uiState.value.autoResumeLastChannel
+        viewModelScope.launch {
+            preferencesRepository.setAutoResumeLastChannel(next)
+            showToast("Auto-Resume: ${if (next) "ON" else "OFF"}")
+        }
+    }
+
+    fun setAutoBoot(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.setAutoBootEnabled(enabled)
+            showToast("Auto-Boot: ${if (enabled) "ON" else "OFF"}")
+        }
+    }
+
+    fun cycleAutoRefreshHours() {
+        val options = listOf(0, 12, 24)
+        val idx = options.indexOf(_uiState.value.autoRefreshHours)
+        val next = options[(idx + 1) % options.size]
+        viewModelScope.launch {
+            preferencesRepository.setAutoRefreshIntervalHours(next)
+            PlaylistRefreshWorker.schedule(appContext, next)
+            showToast(if (next == 0) "Auto-Refresh: Manual Only" else "Auto-Refresh: Every ${next}h")
+        }
     }
 
     fun retryPlayback() {
@@ -482,7 +846,7 @@ class PlayerViewModel @Inject constructor(
 
         val playlistId = _uiState.value.activePlaylist?.id ?: return
         _uiState.update { it.copy(overlay = ActiveOverlay.None) }
-        showToast("Scanning channels online...")
+        showToast(if (includeHiddenForRecheck) "Re-checking all channels online..." else "Scanning channels online...")
 
         healthScanJob = viewModelScope.launch {
             try {
@@ -524,12 +888,8 @@ class PlayerViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(importState = ImportUiState.Importing) }
             when (val result = playlistRepository.importFromUrl(name, url)) {
-                is ImportResult.Success -> {
-                    onPlaylistImported(result)
-                }
-                is ImportResult.Failure -> {
-                    _uiState.update { it.copy(importState = ImportUiState.Error(result.reason)) }
-                }
+                is ImportResult.Success -> onPlaylistImported(result)
+                is ImportResult.Failure -> _uiState.update { it.copy(importState = ImportUiState.Error(result.reason)) }
             }
         }
     }
@@ -716,6 +1076,8 @@ class PlayerViewModel @Inject constructor(
     override fun onCleared() {
         super.onCleared()
         healthScanJob?.cancel()
+        sleepTimerJob?.cancel()
+        numericZapJob?.cancel()
         playerController.release()
     }
 
@@ -727,13 +1089,41 @@ class PlayerViewModel @Inject constructor(
         val subtitlesDisabled: Boolean,
     )
 
-    private data class PlaylistDataBundle(
-        val playlist: PlaylistEntity?,
-        val groups: List<ChannelGroupEntity>,
+    private data class PrimaryChannelsBundle(
+        val visibleGroups: List<ChannelGroupEntity>,
+        val allGroups: List<ChannelGroupEntity>,
         val allChannels: List<ChannelEntity>,
         val favorites: List<ChannelEntity>,
         val recent: List<ChannelEntity>,
     )
+
+    private data class PlaylistDataBundle(
+        val playlist: PlaylistEntity?,
+        val visibleGroups: List<ChannelGroupEntity>,
+        val allGroups: List<ChannelGroupEntity>,
+        val allChannels: List<ChannelEntity>,
+        val favorites: List<ChannelEntity>,
+        val recent: List<ChannelEntity>,
+        val hiddenChannels: List<ChannelEntity>,
+        val lockedChannelIds: Set<Long>,
+    ) {
+        companion object {
+            fun empty() = PlaylistDataBundle(
+                playlist = null,
+                visibleGroups = emptyList(),
+                allGroups = emptyList(),
+                allChannels = emptyList(),
+                favorites = emptyList(),
+                recent = emptyList(),
+                hiddenChannels = emptyList(),
+                lockedChannelIds = emptySet(),
+            )
+        }
+    }
+
+    companion object {
+        val SLEEP_TIMER_PRESETS_MIN = listOf(15, 30, 45, 60, 90, 120)
+    }
 }
 
 fun AspectRatioMode.displayName(): String = when (this) {

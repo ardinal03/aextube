@@ -50,6 +50,15 @@ class PlaylistRepository @Inject constructor(
     fun observeVisibleGroups(playlistId: Long): Flow<List<ChannelGroupEntity>> =
         channelDao.observeVisibleGroups(playlistId)
 
+    fun observeAllGroups(playlistId: Long): Flow<List<ChannelGroupEntity>> =
+        channelDao.observeAllGroups(playlistId)
+
+    fun observeHiddenChannels(playlistId: Long): Flow<List<ChannelEntity>> =
+        channelDao.observeHiddenChannels(playlistId)
+
+    fun observeLockedChannelIds(playlistId: Long): Flow<List<Long>> =
+        channelDao.observeLockedChannelIds(playlistId)
+
     fun observeVisibleChannelsByGroup(playlistId: Long, groupId: Long): Flow<List<ChannelEntity>> =
         channelDao.observeVisibleChannelsByGroup(playlistId, groupId)
 
@@ -67,6 +76,41 @@ class PlaylistRepository @Inject constructor(
     suspend fun setActivePlaylist(playlistId: Long) {
         playlistDao.setActive(playlistId)
         preferencesRepository.setActivePlaylistId(playlistId)
+    }
+
+    suspend fun deletePlaylist(playlistId: Long) {
+        playlistDao.deleteById(playlistId)
+        val remaining = playlistDao.count()
+        if (remaining == 0) {
+            preferencesRepository.setActivePlaylistId(-1L)
+        }
+    }
+
+    suspend fun setGroupHidden(groupId: Long, hidden: Boolean) {
+        channelDao.setGroupHidden(groupId, hidden)
+    }
+
+    suspend fun setGroupLocked(groupId: Long, locked: Boolean) {
+        channelDao.setGroupLocked(groupId, locked)
+    }
+
+    suspend fun unhideChannel(channelId: Long) {
+        val current = channelDao.getOverride(channelId) ?: return
+        channelDao.upsertOverride(current.copy(isHidden = false))
+    }
+
+    suspend fun unhideAllChannels(playlistId: Long) {
+        channelDao.unhideAllChannels(playlistId)
+    }
+
+    suspend fun toggleChannelLock(channelId: Long): Boolean {
+        val current = channelDao.getOverride(channelId)
+        val nextLocked = !(current?.isLocked ?: false)
+        channelDao.upsertOverride(
+            (current ?: ChannelOverrideEntity(channelId = channelId))
+                .copy(isLocked = nextLocked),
+        )
+        return nextLocked
     }
 
     suspend fun recordWatched(channel: ChannelEntity) {
