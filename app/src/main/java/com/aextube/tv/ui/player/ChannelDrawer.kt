@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -158,9 +159,18 @@ fun ChannelDrawer(
                 items(groupItems, key = { it.first.toString() }) { (key, label) ->
                     val isSelected = key == selectedGroupKey
                     TvFocusCard(
-                        onClick = { onSelectGroup(key) },
+                        onClick = {
+                            onSelectGroup(key)
+                            runCatching { targetChannelFocus.requestFocus() }
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
+                            .onFocusChanged { state ->
+                                // Auto-preview group channels on D-Pad focus — zero extra OK press needed
+                                if (state.isFocused && key != selectedGroupKey) {
+                                    onSelectGroup(key)
+                                }
+                            }
                             .then(
                                 if (key == DrawerGroupKey.All) Modifier.focusRequester(firstGroupFocus)
                                 else Modifier,

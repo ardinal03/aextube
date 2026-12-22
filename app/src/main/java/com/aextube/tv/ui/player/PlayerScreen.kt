@@ -3,6 +3,14 @@ package com.aextube.tv.ui.player
 import android.app.Activity
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -175,7 +183,11 @@ fun PlayerScreen(
                             viewModel.zapPrevious()
                             true
                         }
-                        KeyEvent.KEYCODE_DPAD_LEFT,
+                        KeyEvent.KEYCODE_DPAD_LEFT -> {
+                            // 1-press Quick Recall to previous channel on any TV remote
+                            viewModel.quickRecall()
+                            true
+                        }
                         KeyEvent.KEYCODE_DPAD_RIGHT,
                         KeyEvent.KEYCODE_MENU,
                         -> {
@@ -254,6 +266,8 @@ fun PlayerScreen(
                         channelName = uiState.currentChannel?.name,
                         message = status.message,
                         isLikelyDead = status.isLikelyDead,
+                        autoSkipCountdownSec = uiState.autoSkipCountdownSec,
+                        onCancelAutoSkip = viewModel::cancelAutoSkip,
                         onRetry = viewModel::retryPlayback,
                         onNextChannel = viewModel::zapNext,
                         onHideAndNext = viewModel::hideCurrentAndZapNext,
@@ -265,63 +279,77 @@ fun PlayerScreen(
             }
         }
 
-        // Active Overlays
+        // Smoothly animated primary overlays (lightweight 160ms fade/slide for 1GB STB)
+        AnimatedVisibility(
+            visible = uiState.overlay == ActiveOverlay.ZapBanner && uiState.currentChannel != null,
+            enter = fadeIn(tween(150)) + slideInVertically(tween(160)) { it / 3 },
+            exit = fadeOut(tween(150)) + slideOutVertically(tween(150)) { it / 3 },
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            uiState.currentChannel?.let { channel ->
+                ZapBanner(
+                    channel = channel,
+                    groupName = uiState.currentGroupName,
+                    mediaInfo = uiState.mediaInfo,
+                    nowNext = uiState.nowNext,
+                )
+            }
+        }
+
+        AnimatedVisibility(
+            visible = uiState.overlay == ActiveOverlay.ChannelDrawer,
+            enter = fadeIn(tween(140)) + slideInHorizontally(tween(160)) { -it / 3 },
+            exit = fadeOut(tween(130)) + slideOutHorizontally(tween(140)) { -it / 3 },
+            modifier = Modifier.align(Alignment.CenterStart),
+        ) {
+            ChannelDrawer(
+                playlistName = uiState.activePlaylist?.name ?: "Playlist",
+                groups = uiState.groups,
+                selectedGroupKey = uiState.selectedGroupKey,
+                channels = uiState.drawerChannels,
+                currentChannelId = uiState.currentChannel?.id,
+                lockedChannelIds = uiState.lockedChannelIds,
+                onSelectGroup = viewModel::selectDrawerGroup,
+                onSelectChannel = { viewModel.tuneChannel(it, showBanner = true) },
+                onLongPressChannel = viewModel::openChannelContextMenu,
+                onOpenSearch = viewModel::openSearch,
+                onOpenSettings = viewModel::openSettings,
+            )
+        }
+
+        AnimatedVisibility(
+            visible = uiState.overlay == ActiveOverlay.PlayerOsd,
+            enter = fadeIn(tween(140)) + slideInVertically(tween(160)) { it / 3 },
+            exit = fadeOut(tween(130)) + slideOutVertically(tween(140)) { it / 3 },
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            PlayerOsd(
+                channelTitle = uiState.currentChannel?.let { "${it.channelNumber}. ${it.name}" },
+                sleepTimerMinutesRemaining = uiState.sleepTimerMinutesRemaining,
+                aspectRatioMode = uiState.aspectRatioMode,
+                bufferProfile = uiState.bufferProfile,
+                audioTracks = uiState.audioTracks,
+                subtitleTracks = uiState.subtitleTracks,
+                subtitlesDisabled = uiState.subtitlesDisabled,
+                onOpenEpgGuide = viewModel::openEpgGrid,
+                onOpenSearch = viewModel::openSearch,
+                onCycleAspectRatio = viewModel::cycleAspectRatio,
+                onCycleBufferProfile = viewModel::cycleBufferProfile,
+                onCycleSleepTimer = viewModel::cycleSleepTimer,
+                onSelectAudioTrack = viewModel::selectAudioTrack,
+                onSelectSubtitleTrack = viewModel::selectSubtitleTrack,
+                onDisableSubtitles = viewModel::disableSubtitles,
+                onOpenSettings = viewModel::openSettings,
+            )
+        }
+
+        // Modal / Fullscreen Overlays
         when (val overlay = uiState.overlay) {
-            ActiveOverlay.None -> Unit
-            ActiveOverlay.ZapBanner -> {
-                uiState.currentChannel?.let { channel ->
-                    ZapBanner(
-                        channel = channel,
-                        groupName = uiState.currentGroupName,
-                        mediaInfo = uiState.mediaInfo,
-                        nowNext = uiState.nowNext,
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                    )
-                }
-            }
-            ActiveOverlay.ChannelDrawer -> {
-                ChannelDrawer(
-                    playlistName = uiState.activePlaylist?.name ?: "Playlist",
-                    groups = uiState.groups,
-                    selectedGroupKey = uiState.selectedGroupKey,
-                    channels = uiState.drawerChannels,
-                    currentChannelId = uiState.currentChannel?.id,
-                    lockedChannelIds = uiState.lockedChannelIds,
-                    onSelectGroup = viewModel::selectDrawerGroup,
-                    onSelectChannel = { viewModel.tuneChannel(it, showBanner = true) },
-                    onLongPressChannel = viewModel::openChannelContextMenu,
-                    onOpenSearch = viewModel::openSearch,
-                    onOpenSettings = viewModel::openSettings,
-                    modifier = Modifier.align(Alignment.CenterStart),
-                )
-            }
-            ActiveOverlay.PlayerOsd -> {
-                PlayerOsd(
-                    channelTitle = uiState.currentChannel?.let { "${it.channelNumber}. ${it.name}" },
-                    canRefreshPlaylist = uiState.activePlaylist?.sourceType == "URL",
-                    healthScan = uiState.healthScan,
-                    sleepTimerMinutesRemaining = uiState.sleepTimerMinutesRemaining,
-                    aspectRatioMode = uiState.aspectRatioMode,
-                    bufferProfile = uiState.bufferProfile,
-                    audioTracks = uiState.audioTracks,
-                    subtitleTracks = uiState.subtitleTracks,
-                    subtitlesDisabled = uiState.subtitlesDisabled,
-                    onOpenEpgGuide = viewModel::openEpgGrid,
-                    onOpenSearch = viewModel::openSearch,
-                    onCycleAspectRatio = viewModel::cycleAspectRatio,
-                    onCycleBufferProfile = viewModel::cycleBufferProfile,
-                    onCycleSleepTimer = viewModel::cycleSleepTimer,
-                    onSelectAudioTrack = viewModel::selectAudioTrack,
-                    onSelectSubtitleTrack = viewModel::selectSubtitleTrack,
-                    onDisableSubtitles = viewModel::disableSubtitles,
-                    onQuickRecall = viewModel::quickRecall,
-                    onToggleHealthScan = { viewModel.toggleHealthScan() },
-                    onRefreshPlaylist = viewModel::refreshActivePlaylist,
-                    onOpenLanUpload = viewModel::openLanUpload,
-                    onOpenSettings = viewModel::openSettings,
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
-            }
+            ActiveOverlay.None,
+            ActiveOverlay.ZapBanner,
+            ActiveOverlay.ChannelDrawer,
+            ActiveOverlay.PlayerOsd,
+            -> Unit
             ActiveOverlay.Search -> {
                 SearchOverlay(
                     channels = uiState.allVisibleChannels,
@@ -581,6 +609,8 @@ private fun ErrorOverlay(
     channelName: String?,
     message: String,
     isLikelyDead: Boolean,
+    autoSkipCountdownSec: Int?,
+    onCancelAutoSkip: () -> Unit,
     onRetry: () -> Unit,
     onNextChannel: () -> Unit,
     onHideAndNext: () -> Unit,
@@ -611,21 +641,33 @@ private fun ErrorOverlay(
             fontSize = 14.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (autoSkipCountdownSec != null) {
+            Text(
+                text = "Auto-skipping to next channel in ${autoSkipCountdownSec}s...",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
         Spacer(modifier = Modifier.height(4.dp))
-        CompactTvButton(
-            label = "Next Channel →",
-            onClick = onNextChannel,
-            modifier = if (isLikelyDead) Modifier.focusRequester(primaryFocus) else Modifier,
-        )
         CompactTvButton(
             label = "Hide Dead Channel & Next",
             onClick = onHideAndNext,
+            modifier = if (isLikelyDead) Modifier.focusRequester(primaryFocus) else Modifier,
         )
         CompactTvButton(
-            label = "Retry Stream",
-            onClick = onRetry,
-            modifier = if (!isLikelyDead) Modifier.focusRequester(primaryFocus) else Modifier,
+            label = "Next Channel →",
+            onClick = onNextChannel,
         )
+        if (autoSkipCountdownSec != null) {
+            CompactTvButton(label = "Cancel Auto-Skip", onClick = onCancelAutoSkip)
+        } else {
+            CompactTvButton(
+                label = "Retry Stream",
+                onClick = onRetry,
+                modifier = if (!isLikelyDead) Modifier.focusRequester(primaryFocus) else Modifier,
+            )
+        }
         CompactTvButton(label = "Open Channel List", onClick = onOpenChannels)
     }
 }

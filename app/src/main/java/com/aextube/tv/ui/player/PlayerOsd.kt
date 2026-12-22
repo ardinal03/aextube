@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import com.aextube.tv.data.repository.HealthScanProgress
 import com.aextube.tv.player.AspectRatioMode
 import com.aextube.tv.player.BufferProfile
 import com.aextube.tv.player.TrackOption
@@ -45,8 +44,6 @@ private enum class OsdSubPanel {
 @Composable
 fun PlayerOsd(
     channelTitle: String?,
-    canRefreshPlaylist: Boolean,
-    healthScan: HealthScanProgress?,
     sleepTimerMinutesRemaining: Int?,
     aspectRatioMode: AspectRatioMode,
     bufferProfile: BufferProfile,
@@ -61,10 +58,6 @@ fun PlayerOsd(
     onSelectAudioTrack: (TrackOption) -> Unit,
     onSelectSubtitleTrack: (TrackOption) -> Unit,
     onDisableSubtitles: () -> Unit,
-    onQuickRecall: () -> Unit,
-    onToggleHealthScan: () -> Unit,
-    onRefreshPlaylist: () -> Unit,
-    onOpenLanUpload: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -78,20 +71,21 @@ fun PlayerOsd(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 40.dp, vertical = 28.dp)
+            .padding(horizontal = 36.dp, vertical = 24.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xE60E1420))
+            .background(Color(0xE80E1420))
             .pointerInput(Unit) { detectTapGestures {} }
-            .padding(20.dp),
+            .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
         Text(
-            text = channelTitle?.let { "$it  •  Player Controls" } ?: "Player Controls",
-            fontSize = 16.sp,
+            text = channelTitle ?: "Quick Controls",
+            fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
+        // Compact 1-screen row of daily controls — zero endless horizontal scrolling
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -120,7 +114,7 @@ fun PlayerOsd(
             }
             item {
                 OsdActionPill(
-                    label = if (subtitlesDisabled) "Subtitles: Off" else "Subtitles (${subtitleTracks.size})",
+                    label = if (subtitlesDisabled) "Sub: Off" else "Sub (${subtitleTracks.size})",
                     highlighted = subPanel == OsdSubPanel.SUBTITLES,
                     onClick = {
                         subPanel = if (subPanel == OsdSubPanel.SUBTITLES) OsdSubPanel.NONE else OsdSubPanel.SUBTITLES
@@ -148,38 +142,6 @@ fun PlayerOsd(
             }
             item {
                 OsdActionPill(
-                    label = "Prev Channel",
-                    onClick = onQuickRecall,
-                )
-            }
-            item {
-                val isScanning = healthScan?.isRunning == true
-                OsdActionPill(
-                    label = if (isScanning) {
-                        "Stop Scan (${healthScan.checked}/${healthScan.total})"
-                    } else {
-                        "Scan Dead"
-                    },
-                    highlighted = isScanning,
-                    onClick = onToggleHealthScan,
-                )
-            }
-            if (canRefreshPlaylist) {
-                item {
-                    OsdActionPill(
-                        label = "Refresh List",
-                        onClick = onRefreshPlaylist,
-                    )
-                }
-            }
-            item {
-                OsdActionPill(
-                    label = "LAN QR",
-                    onClick = onOpenLanUpload,
-                )
-            }
-            item {
-                OsdActionPill(
                     label = "Settings",
                     onClick = onOpenSettings,
                 )
@@ -187,11 +149,11 @@ fun PlayerOsd(
         }
 
         if (subPanel == OsdSubPanel.AUDIO) {
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             if (audioTracks.isEmpty()) {
                 Text(
                     text = "No selectable audio tracks reported by stream",
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.secondary,
                 )
             } else {
@@ -208,7 +170,7 @@ fun PlayerOsd(
         }
 
         if (subPanel == OsdSubPanel.SUBTITLES) {
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 item(key = "subs_off") {
                     OsdActionPill(
@@ -250,7 +212,7 @@ private fun OsdActionPill(
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
         )
     }
 }

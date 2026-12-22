@@ -105,6 +105,7 @@ data class PlayerUiState(
     val numericZapBuffer: String = "",
     val sleepTimerRemainingSeconds: Int? = null,
     val shouldExitForSleepTimer: Boolean = false,
+    val autoSkipCountdownSec: Int? = null,
     val autoResumeLastChannel: Boolean = true,
     val autoBootEnabled: Boolean = false,
     val autoRefreshHours: Int = 24,
@@ -167,6 +168,9 @@ class PlayerViewModel @Inject constructor(
     private var healthScanJob: Job? = null
     private var numericZapJob: Job? = null
     private var sleepTimerJob: Job? = null
+    private var zapDebounceJob: Job? = null
+    private var autoSkipJob: Job? = null
+    private var consecutiveAutoSkips: Int = 0
     private var hasAutoTunedForPlaylistId: Long? = null
     private var parentalUnlockedUntilMs: Long = 0L
     private var zapDigitTimeoutMs: Long = 1500L
@@ -211,6 +215,18 @@ class PlayerViewModel @Inject constructor(
             ) { status, info, audio, subs, subsOff ->
                 PlayerControllerSnapshot(status, info, audio, subs, subsOff)
             }.collect { snap ->
+                if (snap.status == PlaybackStatus.Playing) {
+                    consecutiveAutoSkips = 0
+                    autoSkipJob?.cancel()
+                    _uiState.update { it.copy(autoSkipCountdownSec = null) }
+                } else if (snap.status is PlaybackStatus.Error &&
+                    snap.status.isLikelyDead &&
+                    consecutiveAutoSkips < MAX_CONSECUTIVE_AUTO_SKIPS &&
+                    _uiState.value.allVisibleChannels.size > 1
+                ) {
+                    scheduleAutoSkipDeadChannel()
+                }
+
                 _uiState.update {
                     it.copy(
                         playbackStatus = snap.status,
@@ -320,27 +336,83 @@ class PlayerViewModel @Inject constructor(
         return groupLocked || channel.id in state.lockedChannelIds
     }
 
-    fun tuneChannel(channel: ChannelEntity, showBanner: Boolean = true, bypassPin: Boolean = false) {
+    fun tuneChannel(
+        channel: ChannelEntity,
+        showBanner: Boolean = true,
+        bypassPin: Boolean = false,
+        debounceMs: Long = 0L,
+        isAutoSkip: Boolean = false,
+    ) {
         if (!bypassPin && isChannelParentalLocked(channel)) {
+            zapDebounceJob?.cancel()
+            autoSkipJob?.cancel()
             _uiState.update {
-                it.copy(overlay = ActiveOverlay.PinPrompt(PinPromptMode.UnlockChannel(channel)))
+                it.copy(
+                    autoSkipCountdownSec = null,
+                    overlay = ActiveOverlay.PinPrompt(PinPromptMode.UnlockChannel(channel)),
+                )
             }
             return
         }
+
+        if (!isAutoSkip) {
+            consecutiveAutoSkips = 0
+        }
+        autoSkipJob?.cancel()
+        zapDebounceJob?.cancel()
 
         _uiState.update {
             it.copy(
                 currentChannel = channel,
                 nowNext = NowNextPrograms(),
+                autoSkipCountdownSec = null,
                 overlay = if (showBanner) ActiveOverlay.ZapBanner else ActiveOverlay.None,
             )
         }
-        playerController.play(channel)
+
         if (showBanner) {
             scheduleBannerAutoHide()
         }
-        scheduleWatchHistoryRecord(channel)
         refreshNowNext(channel)
+
+        if (debounceMs > 0L) {
+            zapDebounceJob = viewModelScope.launch {
+                delay(debounceMs)
+                playerController.play(channel)
+                scheduleWatchHistoryRecord(channel)
+            }
+        } else {
+            playerController.play(channel)
+            scheduleWatchHistoryRecord(channel)
+        }
+    }
+
+    fun cancelAutoSkip() {
+        autoSkipJob?.cancel()
+        consecutiveAutoSkips = MAX_CONSECUTIVE_AUTO_SKIPS
+        _uiState.update { it.copy(autoSkipCountdownSec = null) }
+    }
+
+    private fun scheduleAutoSkipDeadChannel() {
+        if (autoSkipJob?.isActive == true) return
+        autoSkipJob = viewModelScope.launch {
+            for (sec in 2 downTo 1) {
+                _uiState.update { it.copy(autoSkipCountdownSec = sec) }
+                delay(1_000L)
+            }
+            _uiState.update { it.copy(autoSkipCountdownSec = null) }
+            if (_uiState.value.playbackStatus is PlaybackStatus.Error &&
+                (_uiState.value.overlay == ActiveOverlay.None || _uiState.value.overlay == ActiveOverlay.ZapBanner)
+            ) {
+                consecutiveAutoSkips++
+                val channels = _uiState.value.allVisibleChannels
+                if (channels.size > 1) {
+                    val idx = channels.indexOfFirst { it.id == _uiState.value.currentChannel?.id }
+                    val next = channels[(idx + 1).mod(channels.size)]
+                    tuneChannel(next, showBanner = true, isAutoSkip = true)
+                }
+            }
+        }
     }
 
     private fun refreshNowNext(channel: ChannelEntity) {
@@ -357,7 +429,7 @@ class PlayerViewModel @Inject constructor(
         if (channels.isEmpty()) return
         val currentIdx = channels.indexOfFirst { it.id == _uiState.value.currentChannel?.id }
         val nextChannel = channels[(currentIdx + 1).mod(channels.size)]
-        tuneChannel(nextChannel, showBanner = true)
+        tuneChannel(nextChannel, showBanner = true, debounceMs = ZAP_DEBOUNCE_MS)
     }
 
     fun zapPrevious() {
@@ -365,7 +437,7 @@ class PlayerViewModel @Inject constructor(
         if (channels.isEmpty()) return
         val currentIdx = channels.indexOfFirst { it.id == _uiState.value.currentChannel?.id }
         val prevIdx = if (currentIdx <= 0) channels.lastIndex else currentIdx - 1
-        tuneChannel(channels[prevIdx], showBanner = true)
+        tuneChannel(channels[prevIdx], showBanner = true, debounceMs = ZAP_DEBOUNCE_MS)
     }
 
     fun onNumericDigit(digit: Char) {
@@ -1078,6 +1150,8 @@ class PlayerViewModel @Inject constructor(
         healthScanJob?.cancel()
         sleepTimerJob?.cancel()
         numericZapJob?.cancel()
+        zapDebounceJob?.cancel()
+        autoSkipJob?.cancel()
         playerController.release()
     }
 
@@ -1123,6 +1197,8 @@ class PlayerViewModel @Inject constructor(
 
     companion object {
         val SLEEP_TIMER_PRESETS_MIN = listOf(15, 30, 45, 60, 90, 120)
+        private const val ZAP_DEBOUNCE_MS = 220L
+        private const val MAX_CONSECUTIVE_AUTO_SKIPS = 5
     }
 }
 

@@ -126,6 +126,13 @@ fun ZapBanner(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            Text(
+                text = "OK: Channels  •  ◀: Prev  •  ▶: Controls  •  ▲▼: Zap",
+                fontSize = 11.sp,
+                color = Color(0xFF64748B),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
 
         val badges = listOfNotNull(mediaInfo.videoResolution, mediaInfo.audioInfo)

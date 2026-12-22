@@ -29,8 +29,9 @@
 | Key / Button | Fullscreen Player (OSD Hidden) | Channel Drawer / EPG / Menus |
 | :--- | :--- | :--- |
 | **`DPAD_CENTER` / `ENTER`** | Open **Channel Drawer** | Select focused item; **Long-Press `OK`**: Open Channel Context Menu (Favorite / Hide / Lock) |
-| **`DPAD_UP` / `DPAD_DOWN`** | Quick Zap Next / Previous Channel | Move focus Up / Down |
-| **`DPAD_LEFT` / `DPAD_RIGHT`** | Open **Player OSD** (Audio, Subtitles, Aspect, Sleep Timer, EPG, Settings) | Switch Group/Playlist tab or scroll EPG timeline |
+| **`DPAD_UP` / `DPAD_DOWN`** | Quick Zap Next / Previous Channel (`220ms` debounce for rapid surfing) | Move focus Up / Down (auto-previews group channels on focus) |
+| **`DPAD_LEFT`** | **1-Press Quick Recall** (jump back to previous channel) | Move to Groups column or scroll EPG timeline left |
+| **`DPAD_RIGHT`** | Open **Compact Player OSD** (EPG, Search, Audio, Sub, Aspect, Buffer, Sleep, Settings) | Move to Channels column or scroll EPG timeline right |
 | **`CHANNEL_UP` / `CHANNEL_DOWN`** | Switch to Next / Previous visible channel + show Mini-EPG Zap Banner | Page Up / Page Down in channel list |
 | **`KEYCODE_LAST_CHANNEL`** | **Quick Recall**: Toggle back to the previously watched channel | — |
 | **`KEYCODE_0` – `KEYCODE_9`** | Append digit to **Numeric Zap Buffer** (jumps after `1500ms` or `OK`) | Type digits in PIN modal / URL fields |
