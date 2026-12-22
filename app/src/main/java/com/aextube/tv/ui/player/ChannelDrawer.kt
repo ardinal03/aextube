@@ -1,8 +1,8 @@
 package com.aextube.tv.ui.player
 
 import android.view.KeyEvent
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,15 +31,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Border
-import androidx.tv.material3.Card
-import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -47,6 +45,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.aextube.tv.data.db.ChannelEntity
 import com.aextube.tv.data.db.ChannelGroupEntity
+import com.aextube.tv.ui.components.TvFocusCard
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -95,6 +94,7 @@ fun ChannelDrawer(
             .fillMaxHeight()
             .width(580.dp)
             .background(Color(0xEB0B0F19))
+            .pointerInput(Unit) { detectTapGestures {} }
             .padding(start = 32.dp, top = 28.dp, bottom = 28.dp, end = 20.dp),
     ) {
         // Left Column: Groups
@@ -118,7 +118,7 @@ fun ChannelDrawer(
             ) {
                 items(groupItems, key = { it.first.toString() }) { (key, label) ->
                     val isSelected = key == selectedGroupKey
-                    Card(
+                    TvFocusCard(
                         onClick = { onSelectGroup(key) },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -126,18 +126,9 @@ fun ChannelDrawer(
                                 if (key == DrawerGroupKey.All) Modifier.focusRequester(firstGroupFocus)
                                 else Modifier,
                             ),
-                        shape = CardDefaults.shape(RoundedCornerShape(10.dp)),
-                        colors = CardDefaults.colors(
-                            containerColor = if (isSelected) Color(0xFF1E3A5F) else Color(0xFF141B29),
-                            focusedContainerColor = Color(0xFF254B7A),
-                        ),
-                        border = CardDefaults.border(
-                            focusedBorder = Border(
-                                border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
-                                shape = RoundedCornerShape(10.dp),
-                            ),
-                        ),
-                        scale = CardDefaults.scale(focusedScale = 1.02f),
+                        containerColor = if (isSelected) Color(0xFF1E3A5F) else Color(0xFF141B29),
+                        focusedContainerColor = Color(0xFF254B7A),
+                        focusedScale = 1.02f,
                     ) {
                         Text(
                             text = label,
@@ -189,7 +180,7 @@ fun ChannelDrawer(
                     items(channels, key = { it.id }) { channel ->
                         val isPlaying = channel.id == currentChannelId
                         val isTarget = channel.id == targetChannelId
-                        Card(
+                        TvFocusCard(
                             onClick = { onSelectChannel(channel) },
                             onLongClick = { onLongPressChannel(channel) },
                             modifier = Modifier
@@ -205,18 +196,9 @@ fun ChannelDrawer(
                                         false
                                     }
                                 },
-                            shape = CardDefaults.shape(RoundedCornerShape(10.dp)),
-                            colors = CardDefaults.colors(
-                                containerColor = if (isPlaying) Color(0xFF16324F) else Color(0xFF151C2B),
-                                focusedContainerColor = Color(0xFF233554),
-                            ),
-                            border = CardDefaults.border(
-                                focusedBorder = Border(
-                                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
-                                    shape = RoundedCornerShape(10.dp),
-                                ),
-                            ),
-                            scale = CardDefaults.scale(focusedScale = 1.02f),
+                            containerColor = if (isPlaying) Color(0xFF16324F) else Color(0xFF151C2B),
+                            focusedContainerColor = Color(0xFF233554),
+                            focusedScale = 1.02f,
                         ) {
                             Row(
                                 modifier = Modifier

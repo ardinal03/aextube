@@ -3,7 +3,6 @@ package com.aextube.tv.ui.player
 import android.app.Activity
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -38,14 +37,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.tv.material3.Border
-import androidx.tv.material3.Card
-import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.aextube.tv.data.db.ChannelEntity
 import com.aextube.tv.player.PlaybackStatus
+import com.aextube.tv.ui.components.TvFocusCard
 import com.aextube.tv.ui.onboarding.ImportUrlDialog
 
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -400,21 +397,12 @@ private fun CompactTvButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Card(
+    TvFocusCard(
         onClick = onClick,
         modifier = modifier.width(260.dp),
-        shape = CardDefaults.shape(RoundedCornerShape(10.dp)),
-        colors = CardDefaults.colors(
-            containerColor = Color(0xFF1E293B),
-            focusedContainerColor = Color(0xFF0284C7),
-        ),
-        border = CardDefaults.border(
-            focusedBorder = Border(
-                border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
-                shape = RoundedCornerShape(10.dp),
-            ),
-        ),
-        scale = CardDefaults.scale(focusedScale = 1.03f),
+        containerColor = Color(0xFF1E293B),
+        focusedContainerColor = Color(0xFF0284C7),
+        focusedScale = 1.03f,
     ) {
         Text(
             text = label,

@@ -1,7 +1,6 @@
 package com.aextube.tv.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,15 +32,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.tv.material3.Border
-import androidx.tv.material3.Card
-import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.aextube.tv.BuildConfig
 import com.aextube.tv.R
+import com.aextube.tv.ui.components.TvFocusCard
 import com.aextube.tv.ui.onboarding.ImportUrlDialog
 import com.aextube.tv.ui.player.ActiveOverlay
 import com.aextube.tv.ui.player.PlayerScreen
@@ -205,21 +202,15 @@ private fun ImportOptionCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Card(
+    TvFocusCard(
         onClick = onClick,
         modifier = modifier.height(210.dp),
-        shape = CardDefaults.shape(shape = RoundedCornerShape(16.dp)),
-        colors = CardDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.surface,
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-        ),
-        border = CardDefaults.border(
-            focusedBorder = Border(
-                border = BorderStroke(3.dp, MaterialTheme.colorScheme.primary),
-                shape = RoundedCornerShape(16.dp),
-            ),
-        ),
-        scale = CardDefaults.scale(focusedScale = 1.04f),
+        shape = RoundedCornerShape(16.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+        focusedBorderColor = MaterialTheme.colorScheme.primary,
+        focusedBorderWidth = 3.dp,
+        focusedScale = 1.04f,
     ) {
         Column(
             modifier = Modifier

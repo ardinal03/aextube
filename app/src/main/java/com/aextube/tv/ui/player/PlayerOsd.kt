@@ -1,7 +1,7 @@
 package com.aextube.tv.ui.player
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -22,18 +22,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Border
-import androidx.tv.material3.Card
-import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.aextube.tv.player.AspectRatioMode
 import com.aextube.tv.player.BufferProfile
 import com.aextube.tv.player.TrackOption
+import com.aextube.tv.ui.components.TvFocusCard
 
 private enum class OsdSubPanel {
     NONE,
@@ -72,6 +71,7 @@ fun PlayerOsd(
             .padding(horizontal = 40.dp, vertical = 28.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(Color(0xE60E1420))
+            .pointerInput(Unit) { detectTapGestures {} }
             .padding(20.dp),
     ) {
         Text(
@@ -183,21 +183,12 @@ private fun OsdActionPill(
     modifier: Modifier = Modifier,
     highlighted: Boolean = false,
 ) {
-    Card(
+    TvFocusCard(
         onClick = onClick,
         modifier = modifier,
-        shape = CardDefaults.shape(RoundedCornerShape(10.dp)),
-        colors = CardDefaults.colors(
-            containerColor = if (highlighted) Color(0xFF0C4A6E) else Color(0xFF1E293B),
-            focusedContainerColor = Color(0xFF0369A1),
-        ),
-        border = CardDefaults.border(
-            focusedBorder = Border(
-                border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
-                shape = RoundedCornerShape(10.dp),
-            ),
-        ),
-        scale = CardDefaults.scale(focusedScale = 1.04f),
+        containerColor = if (highlighted) Color(0xFF0C4A6E) else Color(0xFF1E293B),
+        focusedContainerColor = Color(0xFF0369A1),
+        focusedScale = 1.04f,
     ) {
         Text(
             text = label,

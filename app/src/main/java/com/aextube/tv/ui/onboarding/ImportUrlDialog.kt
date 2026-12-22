@@ -1,6 +1,5 @@
 package com.aextube.tv.ui.onboarding
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -40,12 +39,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Border
-import androidx.tv.material3.Card
-import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import com.aextube.tv.ui.components.TvFocusCard
 import com.aextube.tv.ui.player.ImportUiState
 
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -233,7 +230,6 @@ private fun TvTextInput(
     }
 }
 
-@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun DialogButton(
     label: String,
@@ -242,21 +238,14 @@ private fun DialogButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Card(
-        onClick = { if (enabled) onClick() },
+    TvFocusCard(
+        onClick = onClick,
+        enabled = enabled,
         modifier = modifier.alpha(if (enabled) 1f else 0.45f),
-        shape = CardDefaults.shape(RoundedCornerShape(10.dp)),
-        colors = CardDefaults.colors(
-            containerColor = if (isPrimary) Color(0xFF0284C7) else Color(0xFF1E293B),
-            focusedContainerColor = if (isPrimary) Color(0xFF38BDF8) else Color(0xFF334155),
-        ),
-        border = CardDefaults.border(
-            focusedBorder = Border(
-                border = BorderStroke(2.dp, Color(0xFFE0F2FE)),
-                shape = RoundedCornerShape(10.dp),
-            ),
-        ),
-        scale = CardDefaults.scale(focusedScale = 1.04f),
+        containerColor = if (isPrimary) Color(0xFF0284C7) else Color(0xFF1E293B),
+        focusedContainerColor = if (isPrimary) Color(0xFF38BDF8) else Color(0xFF334155),
+        focusedBorderColor = Color(0xFFE0F2FE),
+        focusedScale = 1.04f,
     ) {
         Text(
             text = label,
