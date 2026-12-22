@@ -70,6 +70,7 @@ import com.aextube.tv.data.repository.HealthScanProgress
 import com.aextube.tv.player.PlaybackStatus
 import com.aextube.tv.ui.components.TvFocusCard
 import com.aextube.tv.ui.epg.EpgGridOverlay
+import com.aextube.tv.ui.hub.PlaylistHubOverlay
 import com.aextube.tv.ui.onboarding.ImportUrlDialog
 import com.aextube.tv.ui.onboarding.LanUploadOverlay
 import com.aextube.tv.ui.onboarding.LocalFileBrowserDialog
@@ -393,6 +394,7 @@ fun PlayerScreen(
                     hasParentalPin = uiState.hasParentalPin,
                     onSelectPlaylist = viewModel::switchPlaylist,
                     onDeletePlaylist = viewModel::deletePlaylist,
+                    onOpenPlaylistHub = viewModel::openPlaylistHub,
                     onOpenAddUrl = viewModel::openImportUrlDialog,
                     onOpenLanUpload = viewModel::openLanUpload,
                     onOpenLocalBrowser = viewModel::openLocalFileBrowser,
@@ -467,6 +469,26 @@ fun PlayerScreen(
                 LocalFileBrowserDialog(
                     onFileSelected = viewModel::importLocalFile,
                     onOpenSystemPicker = onLaunchSystemFilePicker,
+                    onDismiss = viewModel::closeOverlay,
+                )
+            }
+            ActiveOverlay.PlaylistHub -> {
+                PlaylistHubOverlay(
+                    featured = uiState.hubFeatured,
+                    countries = uiState.hubCountries,
+                    categories = uiState.hubCategories,
+                    customRepos = uiState.hubCustomRepos,
+                    installedPlaylists = uiState.playlists,
+                    activePlaylistId = uiState.activePlaylist?.id,
+                    installingUrl = uiState.hubInstallingUrl,
+                    isLoadingRemote = uiState.isLoadingHubRemote,
+                    onInstallItem = viewModel::installHubPlaylist,
+                    onWatchPlaylist = viewModel::switchPlaylist,
+                    onRemovePlaylist = viewModel::uninstallHubPlaylist,
+                    onAddCustomRepo = viewModel::addCustomHubRepo,
+                    onRemoveCustomRepo = viewModel::removeCustomHubRepo,
+                    onRefreshHub = { viewModel.refreshPlaylistHubCatalogs(forceRefresh = true) },
+                    onOpenLanUpload = viewModel::openLanUpload,
                     onDismiss = viewModel::closeOverlay,
                 )
             }

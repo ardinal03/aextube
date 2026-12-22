@@ -16,4 +16,5 @@ data class AppPreferences(
     val parentalUnlockMinutes: Int = 30,
     val epgRefreshIntervalHours: Int = 24,
     val zapDigitTimeoutMs: Int = 1500,
+    val customHubRepoUrls: List<String> = emptyList(),
 )

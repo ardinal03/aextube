@@ -190,6 +190,7 @@ class LanUploadServer(
     <select id="urlType">
       <option value="m3u">M3U / M3U8 Playlist URL</option>
       <option value="epg">XMLTV EPG URL (.xml / .xml.gz)</option>
+      <option value="hub">Playlist Hub Catalog JSON URL</option>
     </select>
     <label>Playlist Name (optional)</label>
     <input id="urlName" type="text" placeholder="e.g. Living Room TV" />

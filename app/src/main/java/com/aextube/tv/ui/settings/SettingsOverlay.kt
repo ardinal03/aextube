@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -95,6 +96,7 @@ fun SettingsOverlay(
     hasParentalPin: Boolean,
     onSelectPlaylist: (Long) -> Unit,
     onDeletePlaylist: (Long) -> Unit,
+    onOpenPlaylistHub: () -> Unit,
     onOpenAddUrl: () -> Unit,
     onOpenLanUpload: () -> Unit,
     onOpenLocalBrowser: () -> Unit,
@@ -241,6 +243,7 @@ fun SettingsOverlay(
                             SectionTitle("Add or Maintain Playlists")
                             Spacer(modifier = Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                SmallSettingButton("Hub", icon = Icons.Rounded.Storefront, onClick = onOpenPlaylistHub)
                                 SmallSettingButton("URL", icon = Icons.Rounded.Link, onClick = onOpenAddUrl)
                                 SmallSettingButton("LAN QR", icon = Icons.Rounded.QrCode2, onClick = onOpenLanUpload)
                                 SmallSettingButton("USB", icon = Icons.Rounded.FolderOpen, onClick = onOpenLocalBrowser)

@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.aextube.tv.player.AspectRatioMode
 import com.aextube.tv.player.BufferProfile
@@ -39,6 +40,7 @@ class PreferencesRepository @Inject constructor(
         val PARENTAL_UNLOCK_MINUTES = intPreferencesKey("parental_unlock_minutes")
         val EPG_REFRESH_INTERVAL_HOURS = intPreferencesKey("epg_refresh_interval_hours")
         val ZAP_DIGIT_TIMEOUT_MS = intPreferencesKey("zap_digit_timeout_ms")
+        val CUSTOM_HUB_REPO_URLS = stringSetPreferencesKey("custom_hub_repo_urls")
     }
 
     val preferencesFlow: Flow<AppPreferences> = context.aexTubeDataStore.data.map { prefs ->
@@ -55,6 +57,7 @@ class PreferencesRepository @Inject constructor(
             parentalUnlockMinutes = prefs[Keys.PARENTAL_UNLOCK_MINUTES] ?: 30,
             epgRefreshIntervalHours = prefs[Keys.EPG_REFRESH_INTERVAL_HOURS] ?: 24,
             zapDigitTimeoutMs = prefs[Keys.ZAP_DIGIT_TIMEOUT_MS] ?: 1500,
+            customHubRepoUrls = prefs[Keys.CUSTOM_HUB_REPO_URLS]?.sorted().orEmpty(),
         )
     }
 
@@ -100,5 +103,21 @@ class PreferencesRepository @Inject constructor(
 
     suspend fun setAutoRefreshIntervalHours(hours: Int) {
         context.aexTubeDataStore.edit { it[Keys.EPG_REFRESH_INTERVAL_HOURS] = hours }
+    }
+
+    suspend fun addCustomHubRepoUrl(url: String) {
+        val cleaned = url.trim()
+        if (cleaned.isEmpty()) return
+        context.aexTubeDataStore.edit { prefs ->
+            val current = prefs[Keys.CUSTOM_HUB_REPO_URLS].orEmpty()
+            prefs[Keys.CUSTOM_HUB_REPO_URLS] = current + cleaned
+        }
+    }
+
+    suspend fun removeCustomHubRepoUrl(url: String) {
+        context.aexTubeDataStore.edit { prefs ->
+            val current = prefs[Keys.CUSTOM_HUB_REPO_URLS].orEmpty()
+            prefs[Keys.CUSTOM_HUB_REPO_URLS] = current - url
+        }
     }
 }

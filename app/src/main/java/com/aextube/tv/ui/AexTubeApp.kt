@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,6 +55,7 @@ import androidx.tv.material3.Text
 import com.aextube.tv.BuildConfig
 import com.aextube.tv.R
 import com.aextube.tv.ui.components.TvFocusCard
+import com.aextube.tv.ui.hub.PlaylistHubOverlay
 import com.aextube.tv.ui.onboarding.ImportUrlDialog
 import com.aextube.tv.ui.onboarding.LanUploadOverlay
 import com.aextube.tv.ui.onboarding.LocalFileBrowserDialog
@@ -158,6 +160,7 @@ fun AexTubeApp(
         else -> {
             OnboardingScreen(
                 uiState = uiState,
+                onOpenPlaylistHub = viewModel::openPlaylistHub,
                 onOpenLanQr = viewModel::openLanUpload,
                 onOpenUsbOrLocal = launchSystemPickerOrFallback,
                 onOpenUrlImport = viewModel::openImportUrlDialog,
@@ -166,6 +169,12 @@ fun AexTubeApp(
                 onLanUploadM3u = viewModel::handleLanUploadM3u,
                 onLanUploadEpg = viewModel::handleLanUploadEpg,
                 onSelectLocalFile = viewModel::importLocalFile,
+                onInstallHubItem = viewModel::installHubPlaylist,
+                onWatchHubPlaylist = viewModel::switchPlaylist,
+                onRemoveHubPlaylist = viewModel::uninstallHubPlaylist,
+                onAddCustomHubRepo = viewModel::addCustomHubRepo,
+                onRemoveCustomHubRepo = viewModel::removeCustomHubRepo,
+                onRefreshHub = { viewModel.refreshPlaylistHubCatalogs(forceRefresh = true) },
                 onDismissOverlay = viewModel::closeOverlay,
             )
         }
@@ -176,6 +185,7 @@ fun AexTubeApp(
 @Composable
 private fun OnboardingScreen(
     uiState: PlayerUiState,
+    onOpenPlaylistHub: () -> Unit,
     onOpenLanQr: () -> Unit,
     onOpenUsbOrLocal: () -> Unit,
     onOpenUrlImport: () -> Unit,
@@ -184,6 +194,12 @@ private fun OnboardingScreen(
     onLanUploadM3u: suspend (String, java.io.InputStream) -> com.aextube.tv.data.lan.LanActionResult,
     onLanUploadEpg: suspend (java.io.InputStream) -> com.aextube.tv.data.lan.LanActionResult,
     onSelectLocalFile: (java.io.File) -> Unit,
+    onInstallHubItem: (com.aextube.tv.data.hub.HubPlaylistItem) -> Unit,
+    onWatchHubPlaylist: (Long) -> Unit,
+    onRemoveHubPlaylist: (Long, String) -> Unit,
+    onAddCustomHubRepo: (String) -> Unit,
+    onRemoveCustomHubRepo: (String) -> Unit,
+    onRefreshHub: () -> Unit,
     onDismissOverlay: () -> Unit,
 ) {
     val firstCardFocus = remember { FocusRequester() }
@@ -240,12 +256,19 @@ private fun OnboardingScreen(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 ImportOptionCard(
                     modifier = Modifier
                         .weight(1f)
                         .focusRequester(firstCardFocus),
+                    icon = Icons.Rounded.Storefront,
+                    title = stringResource(R.string.import_hub),
+                    description = stringResource(R.string.import_hub_desc),
+                    onClick = onOpenPlaylistHub,
+                )
+                ImportOptionCard(
+                    modifier = Modifier.weight(1f),
                     icon = Icons.Rounded.QrCode2,
                     title = stringResource(R.string.import_lan_qr),
                     description = stringResource(R.string.import_lan_qr_desc),
@@ -307,6 +330,26 @@ private fun OnboardingScreen(
                 LocalFileBrowserDialog(
                     onFileSelected = onSelectLocalFile,
                     onOpenSystemPicker = onOpenUsbOrLocal,
+                    onDismiss = onDismissOverlay,
+                )
+            }
+            ActiveOverlay.PlaylistHub -> {
+                PlaylistHubOverlay(
+                    featured = uiState.hubFeatured,
+                    countries = uiState.hubCountries,
+                    categories = uiState.hubCategories,
+                    customRepos = uiState.hubCustomRepos,
+                    installedPlaylists = uiState.playlists,
+                    activePlaylistId = uiState.activePlaylist?.id,
+                    installingUrl = uiState.hubInstallingUrl,
+                    isLoadingRemote = uiState.isLoadingHubRemote,
+                    onInstallItem = onInstallHubItem,
+                    onWatchPlaylist = onWatchHubPlaylist,
+                    onRemovePlaylist = onRemoveHubPlaylist,
+                    onAddCustomRepo = onAddCustomHubRepo,
+                    onRemoveCustomRepo = onRemoveCustomHubRepo,
+                    onRefreshHub = onRefreshHub,
+                    onOpenLanUpload = onOpenLanQr,
                     onDismiss = onDismissOverlay,
                 )
             }

@@ -11,6 +11,10 @@ import com.aextube.tv.data.db.ChannelEntity
 import com.aextube.tv.data.db.ChannelGroupEntity
 import com.aextube.tv.data.db.EpgProgramEntity
 import com.aextube.tv.data.db.PlaylistEntity
+import com.aextube.tv.data.hub.CustomHubRepo
+import com.aextube.tv.data.hub.HubPlaylistItem
+import com.aextube.tv.data.hub.PlaylistHubParser
+import com.aextube.tv.data.hub.PlaylistHubRepository
 import com.aextube.tv.data.lan.LanActionResult
 import com.aextube.tv.data.prefs.PinHasher
 import com.aextube.tv.data.prefs.PreferencesRepository
@@ -74,6 +78,7 @@ sealed interface ActiveOverlay {
     data object ImportUrlDialog : ActiveOverlay
     data object LanUpload : ActiveOverlay
     data object LocalFileBrowser : ActiveOverlay
+    data object PlaylistHub : ActiveOverlay
     data class ChannelContextMenu(val channel: ChannelEntity) : ActiveOverlay
     data class PinPrompt(val mode: PinPromptMode, val errorMessage: String? = null) : ActiveOverlay
 }
@@ -120,6 +125,13 @@ data class PlayerUiState(
     val overlay: ActiveOverlay = ActiveOverlay.None,
     val importState: ImportUiState = ImportUiState.Idle,
     val toastMessage: String? = null,
+    val hubFeatured: List<HubPlaylistItem> = emptyList(),
+    val hubCountries: List<HubPlaylistItem> = emptyList(),
+    val hubCategories: List<HubPlaylistItem> = emptyList(),
+    val hubCustomRepos: List<CustomHubRepo> = emptyList(),
+    val hubCustomRepoUrls: List<String> = emptyList(),
+    val hubInstallingUrl: String? = null,
+    val isLoadingHubRemote: Boolean = false,
 ) {
     val hasPlaylist: Boolean get() = activePlaylist != null
     val hasParentalPin: Boolean get() = parentalPinHash.isNotBlank()
@@ -151,6 +163,7 @@ private fun floorToHalfHour(epochMs: Long): Long {
 class PlayerViewModel @Inject constructor(
     @param:ApplicationContext private val appContext: Context,
     private val playlistRepository: PlaylistRepository,
+    private val playlistHubRepository: PlaylistHubRepository,
     private val epgRepository: EpgRepository,
     private val channelHealthScanner: ChannelHealthScanner,
     private val preferencesRepository: PreferencesRepository,
@@ -192,6 +205,7 @@ class PlayerViewModel @Inject constructor(
                         autoBootEnabled = prefs.autoBootEnabled,
                         autoRefreshHours = prefs.epgRefreshIntervalHours,
                         parentalPinHash = prefs.parentalPinHash,
+                        hubCustomRepoUrls = prefs.customHubRepoUrls,
                     )
                 }
                 if (prefs.bufferProfile != prevBuffer) {
@@ -730,6 +744,123 @@ class PlayerViewModel @Inject constructor(
         _uiState.update { it.copy(overlay = ActiveOverlay.None) }
     }
 
+    // --- Playlist Hub (Copot-Pasang Hybrid Store) ---
+
+    fun openPlaylistHub() {
+        bannerAutoHideJob?.cancel()
+        _uiState.update {
+            it.copy(
+                overlay = ActiveOverlay.PlaylistHub,
+                hubFeatured = playlistHubRepository.getFeaturedPacks(),
+                hubCountries = it.hubCountries.ifEmpty { playlistHubRepository.getFallbackCountries() },
+                hubCategories = it.hubCategories.ifEmpty { playlistHubRepository.getFallbackCategories() },
+            )
+        }
+        refreshPlaylistHubCatalogs(forceRefresh = false)
+    }
+
+    fun refreshPlaylistHubCatalogs(forceRefresh: Boolean = true) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingHubRemote = true) }
+            val countries = playlistHubRepository.fetchCountries(forceRefresh = forceRefresh)
+            val categories = playlistHubRepository.fetchCategories(forceRefresh = forceRefresh)
+            val customUrls = _uiState.value.hubCustomRepoUrls
+            val customRepos = customUrls.map { url ->
+                playlistHubRepository.fetchCustomCatalog(url)
+            }
+            _uiState.update {
+                it.copy(
+                    hubCountries = countries,
+                    hubCategories = categories,
+                    hubCustomRepos = customRepos,
+                    isLoadingHubRemote = false,
+                )
+            }
+        }
+    }
+
+    fun installHubPlaylist(item: HubPlaylistItem) {
+        if (_uiState.value.hubInstallingUrl != null) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(hubInstallingUrl = item.url) }
+            when (val res = playlistRepository.importFromUrl(item.name, item.url)) {
+                is ImportResult.Success -> {
+                    hasAutoTunedForPlaylistId = null
+                    _uiState.update {
+                        it.copy(
+                            hubInstallingUrl = null,
+                            selectedGroupKey = DrawerGroupKey.All,
+                        )
+                    }
+                    showToast("Installed ${item.name} (${res.channelCount} ch)")
+                    val epgUrl = item.epgUrl ?: res.epgUrl
+                    if (!epgUrl.isNullOrBlank()) {
+                        viewModelScope.launch { epgRepository.syncFromUrl(epgUrl) }
+                    }
+                }
+                is ImportResult.Failure -> {
+                    _uiState.update { it.copy(hubInstallingUrl = null) }
+                    showToast(res.reason)
+                }
+            }
+        }
+    }
+
+    fun uninstallHubPlaylist(playlistId: Long, name: String) {
+        viewModelScope.launch {
+            val wasActive = _uiState.value.activePlaylist?.id == playlistId
+            playlistRepository.deletePlaylist(playlistId)
+            val remaining = _uiState.value.playlists.filter { it.id != playlistId }
+            if (wasActive) {
+                hasAutoTunedForPlaylistId = null
+                val next = remaining.firstOrNull()
+                if (next != null) {
+                    playlistRepository.setActivePlaylist(next.id)
+                } else {
+                    playerController.release()
+                    _uiState.update { it.copy(currentChannel = null) }
+                }
+            }
+            showToast("Removed $name")
+        }
+    }
+
+    fun addCustomHubRepo(rawUrl: String) {
+        val cleaned = rawUrl.trim()
+        if (!PlaylistHubParser.isAllowedHttpUrl(cleaned)) {
+            showToast("Catalog URL must start with http:// or https://")
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingHubRemote = true) }
+            val repo = playlistHubRepository.fetchCustomCatalog(cleaned)
+            if (repo.error != null) {
+                _uiState.update { it.copy(isLoadingHubRemote = false) }
+                showToast(repo.error)
+            } else {
+                preferencesRepository.addCustomHubRepoUrl(cleaned)
+                _uiState.update { state ->
+                    val updated = state.hubCustomRepos.filterNot { it.url == cleaned } + repo
+                    state.copy(
+                        hubCustomRepos = updated,
+                        isLoadingHubRemote = false,
+                    )
+                }
+                showToast("Added repo: ${repo.name} (${repo.items.size} packs)")
+            }
+        }
+    }
+
+    fun removeCustomHubRepo(repoUrl: String) {
+        viewModelScope.launch {
+            preferencesRepository.removeCustomHubRepoUrl(repoUrl)
+            _uiState.update { state ->
+                state.copy(hubCustomRepos = state.hubCustomRepos.filterNot { it.url == repoUrl })
+            }
+            showToast("Removed custom repo")
+        }
+    }
+
     // --- Settings & Channel Management ---
 
     fun switchPlaylist(playlistId: Long) {
@@ -968,16 +1099,29 @@ class PlayerViewModel @Inject constructor(
     }
 
     suspend fun handleLanImportUrl(type: String, name: String, url: String): LanActionResult {
-        return if (type == "epg") {
-            when (val res = epgRepository.syncFromUrl(url)) {
+        return when (type) {
+            "epg" -> when (val res = epgRepository.syncFromUrl(url)) {
                 is EpgSyncResult.Success -> {
                     showToast("EPG synced (${res.programCount} programs)")
                     LanActionResult(true, "EPG synced (${res.programCount} programs)")
                 }
                 is EpgSyncResult.Failure -> LanActionResult(false, res.reason)
             }
-        } else {
-            when (val res = playlistRepository.importFromUrl(name, url)) {
+            "hub" -> {
+                val repo = playlistHubRepository.fetchCustomCatalog(url)
+                if (repo.error != null) {
+                    LanActionResult(false, repo.error)
+                } else {
+                    preferencesRepository.addCustomHubRepoUrl(url.trim())
+                    _uiState.update { state ->
+                        val updated = state.hubCustomRepos.filterNot { it.url == repo.url } + repo
+                        state.copy(hubCustomRepos = updated)
+                    }
+                    showToast("Added Hub repo: ${repo.name}")
+                    LanActionResult(true, "Added Hub repo '${repo.name}' (${repo.items.size} playlists)")
+                }
+            }
+            else -> when (val res = playlistRepository.importFromUrl(name, url)) {
                 is ImportResult.Success -> {
                     onPlaylistImported(res)
                     LanActionResult(true, "Imported ${res.channelCount} channels!", playlistImported = true)
