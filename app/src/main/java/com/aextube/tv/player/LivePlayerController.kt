@@ -154,7 +154,7 @@ class LivePlayerController @Inject constructor(
         val player = ensurePlayer()
         try {
             player.stop()
-            val source = mediaSourceBuilder.build(channel, activeBufferProfile)
+            val source = mediaSourceBuilder.build(channel)
             player.setMediaSource(source)
             player.prepare()
             player.playWhenReady = true
@@ -302,7 +302,7 @@ class LivePlayerController @Inject constructor(
             val player = _exoPlayer.value ?: return@launch
             try {
                 player.stop()
-                val source = mediaSourceBuilder.build(channel, activeBufferProfile)
+                val source = mediaSourceBuilder.build(channel)
                 player.setMediaSource(source)
                 player.prepare()
                 player.playWhenReady = true

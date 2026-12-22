@@ -35,7 +35,6 @@ class MediaSourceBuilder @Inject constructor(
     @OptIn(UnstableApi::class)
     fun build(
         channel: ChannelEntity,
-        bufferProfile: BufferProfile = BufferProfile.BALANCED,
     ): MediaSource {
         val headers = LinkedHashMap<String, String>()
         headers.putAll(HeaderJsonCodec.decode(channel.headersJson))
@@ -53,9 +52,11 @@ class MediaSourceBuilder @Inject constructor(
         }
 
         val drmSessionManager = buildDrmSessionManager(channel, dataSourceFactory)
+        // Let Media3 compute the safe live offset from the actual playlist window
+        // (avoids starving short 9s Wowza windows), while keeping speed adjustments gentle.
         val liveConfiguration = MediaItem.LiveConfiguration.Builder()
-            .setTargetOffsetMs(bufferProfile.liveTargetOffsetMs)
-            .setMinOffsetMs(bufferProfile.liveMinOffsetMs)
+            .setMinPlaybackSpeed(0.97f)
+            .setMaxPlaybackSpeed(1.03f)
             .build()
 
         val mediaItem = MediaItem.Builder()
@@ -71,6 +72,7 @@ class MediaSourceBuilder @Inject constructor(
 
         return when (manifestType) {
             ManifestType.HLS -> HlsMediaSource.Factory(dataSourceFactory)
+                .setPlaylistParserFactory(SmartHlsPlaylistParserFactory())
                 .setAllowChunklessPreparation(true)
                 .setLoadErrorHandlingPolicy(errorPolicy)
                 .apply {
