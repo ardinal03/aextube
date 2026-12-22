@@ -6,10 +6,13 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLivePlaybackSpeedControl
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.trackselection.AdaptiveTrackSelection
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import dagger.hilt.android.qualifiers.ApplicationContext
 import okhttp3.OkHttpClient
 import javax.inject.Inject
@@ -27,6 +30,7 @@ class Media3PlayerFactory @Inject constructor(
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
             .setEnableDecoderFallback(true)
 
+        // Prioritize buffered time duration over byte threshold so high-bitrate 1080p doesn't starve
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
                 bufferProfile.minBufferMs,
@@ -34,6 +38,23 @@ class Media3PlayerFactory @Inject constructor(
                 bufferProfile.bufferForPlaybackMs,
                 bufferProfile.bufferForPlaybackAfterRebufferMs,
             )
+            .setPrioritizeTimeOverSizeThresholds(true)
+            .setBackBuffer(5_000, true)
+            .build()
+
+        // Smooth, conservative ABR: drop quality fast before stalling; wait 15s of steady bandwidth before upgrading
+        val adaptiveFactory = AdaptiveTrackSelection.Factory(
+            /* minDurationForQualityIncreaseMs = */ 15_000,
+            /* maxDurationForQualityDecreaseMs = */ 8_000,
+            /* minDurationToRetainAfterDiscardMs = */ 25_000,
+            /* bandwidthFraction = */ 0.70f,
+        )
+        val trackSelector = DefaultTrackSelector(context, adaptiveFactory)
+
+        // Gentle live playback speed control to avoid racing into the live-edge buffer wall
+        val liveSpeedControl = DefaultLivePlaybackSpeedControl.Builder()
+            .setFallbackMinPlaybackSpeed(0.98f)
+            .setFallbackMaxPlaybackSpeed(1.02f)
             .build()
 
         val dataSourceFactory = OkHttpDataSource.Factory(okHttpClient)
@@ -45,7 +66,9 @@ class Media3PlayerFactory @Inject constructor(
             .build()
 
         return ExoPlayer.Builder(context, renderersFactory)
+            .setTrackSelector(trackSelector)
             .setLoadControl(loadControl)
+            .setLivePlaybackSpeedControl(liveSpeedControl)
             .setMediaSourceFactory(mediaSourceFactory)
             .setAudioAttributes(audioAttributes, true)
             .setHandleAudioBecomingNoisy(true)

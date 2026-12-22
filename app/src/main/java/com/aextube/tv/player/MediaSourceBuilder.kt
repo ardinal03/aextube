@@ -15,6 +15,7 @@ import androidx.media3.exoplayer.drm.LocalMediaDrmCallback
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import com.aextube.tv.data.db.ChannelEntity
 import com.aextube.tv.data.parser.ClearKeyConverter
 import com.aextube.tv.data.parser.ClearKeyPayload
@@ -32,7 +33,10 @@ class MediaSourceBuilder @Inject constructor(
     private val okHttpClient: OkHttpClient,
 ) {
     @OptIn(UnstableApi::class)
-    fun build(channel: ChannelEntity): MediaSource {
+    fun build(
+        channel: ChannelEntity,
+        bufferProfile: BufferProfile = BufferProfile.BALANCED,
+    ): MediaSource {
         val headers = LinkedHashMap<String, String>()
         headers.putAll(HeaderJsonCodec.decode(channel.headersJson))
         channel.referrer?.takeIf { it.isNotBlank() }?.let { headers["Referer"] = it }
@@ -49,10 +53,18 @@ class MediaSourceBuilder @Inject constructor(
         }
 
         val drmSessionManager = buildDrmSessionManager(channel, dataSourceFactory)
+        val liveConfiguration = MediaItem.LiveConfiguration.Builder()
+            .setTargetOffsetMs(bufferProfile.liveTargetOffsetMs)
+            .setMinOffsetMs(bufferProfile.liveMinOffsetMs)
+            .build()
+
         val mediaItem = MediaItem.Builder()
             .setUri(Uri.parse(channel.streamUrl))
             .setMediaId(channel.id.toString())
+            .setLiveConfiguration(liveConfiguration)
             .build()
+
+        val errorPolicy = DefaultLoadErrorHandlingPolicy(/* minimumLoadableRetryCount = */ 4)
 
         val manifestType = ManifestType.fromRaw(channel.manifestType)
             ?: inferManifestType(channel.streamUrl)
@@ -60,18 +72,21 @@ class MediaSourceBuilder @Inject constructor(
         return when (manifestType) {
             ManifestType.HLS -> HlsMediaSource.Factory(dataSourceFactory)
                 .setAllowChunklessPreparation(true)
+                .setLoadErrorHandlingPolicy(errorPolicy)
                 .apply {
                     drmSessionManager?.let { mgr -> setDrmSessionManagerProvider { mgr } }
                 }
                 .createMediaSource(mediaItem)
 
             ManifestType.DASH -> DashMediaSource.Factory(dataSourceFactory)
+                .setLoadErrorHandlingPolicy(errorPolicy)
                 .apply {
                     drmSessionManager?.let { mgr -> setDrmSessionManagerProvider { mgr } }
                 }
                 .createMediaSource(mediaItem)
 
             ManifestType.PROGRESSIVE, null -> DefaultMediaSourceFactory(dataSourceFactory)
+                .setLoadErrorHandlingPolicy(errorPolicy)
                 .apply {
                     drmSessionManager?.let { mgr -> setDrmSessionManagerProvider { mgr } }
                 }
