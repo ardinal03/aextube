@@ -99,6 +99,129 @@ class PlaylistRepository @Inject constructor(
         )
     }
 
+    suspend fun refreshPlaylist(playlistId: Long): ImportResult = withContext(Dispatchers.IO) {
+        val playlist = playlistDao.getById(playlistId)
+            ?: return@withContext ImportResult.Failure("Playlist not found")
+        if (playlist.sourceType != "URL") {
+            return@withContext ImportResult.Failure("Only URL playlists can be refreshed online")
+        }
+
+        val request = Request.Builder()
+            .url(playlist.sourceUri)
+            .header("User-Agent", "AEXTube/1.0")
+            .build()
+
+        try {
+            okHttpClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    return@withContext ImportResult.Failure("HTTP ${response.code}: failed to refresh playlist")
+                }
+                val body = response.body
+                    ?: return@withContext ImportResult.Failure("Empty response from playlist URL")
+
+                // Snapshot existing user overrides keyed by streamUrl / tvgId / name before replacing
+                val oldChannels = channelDao.getAllByPlaylist(playlistId)
+                val oldOverrides = channelDao.getOverridesByPlaylist(playlistId).associateBy { it.channelId }
+                val overrideByUrl = HashMap<String, ChannelOverrideEntity>()
+                val overrideByName = HashMap<String, ChannelOverrideEntity>()
+                oldChannels.forEach { ch ->
+                    val ov = oldOverrides[ch.id] ?: return@forEach
+                    overrideByUrl[ch.streamUrl] = ov
+                    overrideByName[ch.name.lowercase()] = ov
+                }
+
+                val groupIdsByName = LinkedHashMap<String, Long>()
+                var nextGroupOrder = 0
+                var updatedEpgUrl = playlist.epgUrl
+
+                val parseResult = database.withTransaction {
+                    val tempGroups = LinkedHashMap<String, MutableList<com.aextube.tv.data.parser.ParsedChannel>>()
+                    val result = M3uParser.parseStreaming(
+                        inputStream = body.byteStream(),
+                        batchSize = 500,
+                        onHeader = { header ->
+                            if (!header.epgUrl.isNullOrBlank()) {
+                                updatedEpgUrl = header.epgUrl
+                            }
+                        },
+                        onBatch = { batch ->
+                            batch.forEach { ch ->
+                                tempGroups.getOrPut(ch.groupName) { mutableListOf() }.add(ch)
+                            }
+                        },
+                    )
+
+                    if (result.totalChannels == 0) {
+                        throw EmptyPlaylistException()
+                    }
+
+                    // Replace groups & channels cleanly inside transaction (cascades old channels)
+                    channelDao.deleteGroupsByPlaylist(playlistId)
+                    playlistDao.updateMetadata(playlistId, updatedEpgUrl, System.currentTimeMillis())
+
+                    val groupEntities = tempGroups.keys.map { groupName ->
+                        ChannelGroupEntity(
+                            playlistId = playlistId,
+                            name = groupName,
+                            sortOrder = nextGroupOrder++,
+                        )
+                    }
+                    val insertedGroupIds = channelDao.insertGroups(groupEntities)
+                    tempGroups.keys.zip(insertedGroupIds).forEach { (gName, gId) ->
+                        groupIdsByName[gName] = gId
+                    }
+
+                    tempGroups.values.flatten().chunked(500).forEach { chunk ->
+                        val entities = chunk.map { ch ->
+                            ChannelEntity(
+                                playlistId = playlistId,
+                                groupId = groupIdsByName.getValue(ch.groupName),
+                                channelNumber = ch.channelNumber,
+                                name = ch.name,
+                                streamUrl = ch.streamUrl,
+                                logoUrl = ch.logoUrl,
+                                tvgId = ch.tvgId,
+                                tvgName = ch.tvgName,
+                                tvgShiftMinutes = ch.tvgShiftMinutes,
+                                userAgent = ch.userAgent,
+                                referrer = ch.referrer,
+                                headersJson = HeaderJsonCodec.encode(ch.customHeaders),
+                                drmType = ch.drmScheme?.wireValue,
+                                drmLicenseKey = ch.drmLicenseKey,
+                                manifestType = ch.manifestType?.wireValue,
+                            )
+                        }
+                        channelDao.insertChannels(entities)
+                    }
+
+                    // Re-apply preserved favorites/locks/hides to matching refreshed channels
+                    val refreshedChannels = channelDao.getAllByPlaylist(playlistId)
+                    refreshedChannels.forEach { ch ->
+                        val matched = overrideByUrl[ch.streamUrl] ?: overrideByName[ch.name.lowercase()]
+                        if (matched != null && (matched.isFavorite || matched.isHidden || matched.isLocked)) {
+                            channelDao.upsertOverride(matched.copy(channelId = ch.id))
+                        }
+                    }
+
+                    result
+                }
+
+                ImportResult.Success(
+                    playlistId = playlistId,
+                    playlistName = playlist.name,
+                    channelCount = parseResult.totalChannels,
+                    epgUrl = updatedEpgUrl,
+                )
+            }
+        } catch (_: EmptyPlaylistException) {
+            ImportResult.Failure("Refreshed playlist contained no valid streams; kept existing channels")
+        } catch (e: IOException) {
+            ImportResult.Failure("Network error: ${e.message ?: "unable to reach playlist URL"}")
+        } catch (e: Exception) {
+            ImportResult.Failure("Refresh failed: ${e.message ?: "unexpected error"}")
+        }
+    }
+
     suspend fun importFromUrl(
         name: String,
         url: String,

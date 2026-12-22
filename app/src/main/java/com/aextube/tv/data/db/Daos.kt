@@ -14,11 +14,17 @@ interface PlaylistDao {
     @Query("SELECT * FROM playlists WHERE isActive = 1 LIMIT 1")
     fun observeActive(): Flow<PlaylistEntity?>
 
+    @Query("SELECT * FROM playlists WHERE id = :playlistId LIMIT 1")
+    suspend fun getById(playlistId: Long): PlaylistEntity?
+
     @Query("SELECT COUNT(*) FROM playlists")
     suspend fun count(): Int
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(playlist: PlaylistEntity): Long
+
+    @Query("UPDATE playlists SET epgUrl = :epgUrl, lastUpdatedAt = :updatedAt WHERE id = :playlistId")
+    suspend fun updateMetadata(playlistId: Long, epgUrl: String?, updatedAt: Long)
 
     @Query("UPDATE playlists SET isActive = (id = :playlistId)")
     suspend fun setActive(playlistId: Long)
@@ -77,6 +83,15 @@ interface ChannelDao {
         """,
     )
     fun observeAllVisibleChannels(playlistId: Long): Flow<List<ChannelEntity>>
+
+    @Query("SELECT * FROM channels WHERE playlistId = :playlistId ORDER BY channelNumber ASC, id ASC")
+    suspend fun getAllByPlaylist(playlistId: Long): List<ChannelEntity>
+
+    @Query("SELECT * FROM channel_overrides WHERE channelId IN (SELECT id FROM channels WHERE playlistId = :playlistId)")
+    suspend fun getOverridesByPlaylist(playlistId: Long): List<ChannelOverrideEntity>
+
+    @Query("DELETE FROM channel_groups WHERE playlistId = :playlistId")
+    suspend fun deleteGroupsByPlaylist(playlistId: Long)
 
     @Query("SELECT * FROM channel_overrides WHERE channelId = :channelId LIMIT 1")
     suspend fun getOverride(channelId: Long): ChannelOverrideEntity?
@@ -151,8 +166,29 @@ interface EpgDao {
         windowEndMs: Long,
     ): List<EpgProgramEntity>
 
+    @Query(
+        """
+        SELECT * FROM epg_programs
+        WHERE LOWER(tvgId) IN (:normalizedTvgIds)
+          AND endEpochMs > :windowStartMs
+          AND startEpochMs < :windowEndMs
+        ORDER BY startEpochMs ASC
+        """,
+    )
+    suspend fun getProgramsForChannelsInWindow(
+        normalizedTvgIds: List<String>,
+        windowStartMs: Long,
+        windowEndMs: Long,
+    ): List<EpgProgramEntity>
+
+    @Query("SELECT COUNT(*) FROM epg_programs")
+    suspend fun count(): Int
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertBatch(programs: List<EpgProgramEntity>)
+
+    @Query("DELETE FROM epg_programs")
+    suspend fun deleteAll()
 
     @Query("DELETE FROM epg_programs WHERE endEpochMs < :cutoffEpochMs")
     suspend fun pruneExpired(cutoffEpochMs: Long)

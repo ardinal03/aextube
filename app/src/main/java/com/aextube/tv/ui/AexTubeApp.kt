@@ -1,6 +1,9 @@
 package com.aextube.tv.ui
 
+import android.content.ActivityNotFoundException
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -40,6 +44,8 @@ import com.aextube.tv.BuildConfig
 import com.aextube.tv.R
 import com.aextube.tv.ui.components.TvFocusCard
 import com.aextube.tv.ui.onboarding.ImportUrlDialog
+import com.aextube.tv.ui.onboarding.LanUploadOverlay
+import com.aextube.tv.ui.onboarding.LocalFileBrowserDialog
 import com.aextube.tv.ui.player.ActiveOverlay
 import com.aextube.tv.ui.player.PlayerScreen
 import com.aextube.tv.ui.player.PlayerUiState
@@ -50,8 +56,25 @@ import com.aextube.tv.ui.player.PlayerViewModel
 fun AexTubeApp(
     viewModel: PlayerViewModel = hiltViewModel(),
 ) {
+    val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val exoPlayer by viewModel.exoPlayer.collectAsStateWithLifecycle()
+
+    val documentPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            viewModel.importLocalUri(context, uri)
+        }
+    }
+
+    val launchSystemPickerOrFallback: () -> Unit = {
+        try {
+            documentPickerLauncher.launch(arrayOf("*/*"))
+        } catch (_: ActivityNotFoundException) {
+            viewModel.openLocalFileBrowser()
+        }
+    }
 
     when {
         uiState.isLoadingInitial -> {
@@ -74,15 +97,21 @@ fun AexTubeApp(
                 uiState = uiState,
                 exoPlayer = exoPlayer,
                 viewModel = viewModel,
+                onLaunchSystemFilePicker = launchSystemPickerOrFallback,
             )
         }
         else -> {
             OnboardingScreen(
                 uiState = uiState,
+                onOpenLanQr = viewModel::openLanUpload,
+                onOpenUsbOrLocal = launchSystemPickerOrFallback,
                 onOpenUrlImport = viewModel::openImportUrlDialog,
-                onShowComingSoon = viewModel::showToast,
                 onImportUrl = viewModel::importPlaylistFromUrl,
-                onDismissDialog = viewModel::closeOverlay,
+                onLanImportUrl = viewModel::handleLanImportUrl,
+                onLanUploadM3u = viewModel::handleLanUploadM3u,
+                onLanUploadEpg = viewModel::handleLanUploadEpg,
+                onSelectLocalFile = viewModel::importLocalFile,
+                onDismissOverlay = viewModel::closeOverlay,
             )
         }
     }
@@ -92,10 +121,15 @@ fun AexTubeApp(
 @Composable
 private fun OnboardingScreen(
     uiState: PlayerUiState,
+    onOpenLanQr: () -> Unit,
+    onOpenUsbOrLocal: () -> Unit,
     onOpenUrlImport: () -> Unit,
-    onShowComingSoon: (String) -> Unit,
     onImportUrl: (name: String, url: String) -> Unit,
-    onDismissDialog: () -> Unit,
+    onLanImportUrl: suspend (String, String, String) -> com.aextube.tv.data.lan.LanActionResult,
+    onLanUploadM3u: suspend (String, java.io.InputStream) -> com.aextube.tv.data.lan.LanActionResult,
+    onLanUploadEpg: suspend (java.io.InputStream) -> com.aextube.tv.data.lan.LanActionResult,
+    onSelectLocalFile: (java.io.File) -> Unit,
+    onDismissOverlay: () -> Unit,
 ) {
     val firstCardFocus = remember { FocusRequester() }
 
@@ -105,8 +139,8 @@ private fun OnboardingScreen(
         }
     }
 
-    BackHandler(enabled = uiState.overlay == ActiveOverlay.ImportUrlDialog) {
-        onDismissDialog()
+    BackHandler(enabled = uiState.overlay != ActiveOverlay.None) {
+        onDismissOverlay()
     }
 
     Box(
@@ -143,24 +177,24 @@ private fun OnboardingScreen(
                     modifier = Modifier
                         .weight(1f)
                         .focusRequester(firstCardFocus),
-                    icon = Icons.Rounded.Link,
-                    title = stringResource(R.string.import_url),
-                    description = stringResource(R.string.import_url_desc),
-                    onClick = onOpenUrlImport,
-                )
-                ImportOptionCard(
-                    modifier = Modifier.weight(1f),
                     icon = Icons.Rounded.QrCode2,
                     title = stringResource(R.string.import_lan_qr),
                     description = stringResource(R.string.import_lan_qr_desc),
-                    onClick = { onShowComingSoon("LAN QR Upload is coming next in M2") },
+                    onClick = onOpenLanQr,
                 )
                 ImportOptionCard(
                     modifier = Modifier.weight(1f),
                     icon = Icons.Rounded.FolderOpen,
                     title = stringResource(R.string.import_usb),
                     description = stringResource(R.string.import_usb_desc),
-                    onClick = { onShowComingSoon("USB / Local File Browser is coming next in M2") },
+                    onClick = onOpenUsbOrLocal,
+                )
+                ImportOptionCard(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Rounded.Link,
+                    title = stringResource(R.string.import_url),
+                    description = stringResource(R.string.import_url_desc),
+                    onClick = onOpenUrlImport,
                 )
             }
 
@@ -183,12 +217,30 @@ private fun OnboardingScreen(
             }
         }
 
-        if (uiState.overlay == ActiveOverlay.ImportUrlDialog) {
-            ImportUrlDialog(
-                importState = uiState.importState,
-                onImport = onImportUrl,
-                onDismiss = onDismissDialog,
-            )
+        when (uiState.overlay) {
+            ActiveOverlay.ImportUrlDialog -> {
+                ImportUrlDialog(
+                    importState = uiState.importState,
+                    onImport = onImportUrl,
+                    onDismiss = onDismissOverlay,
+                )
+            }
+            ActiveOverlay.LanUpload -> {
+                LanUploadOverlay(
+                    onImportUrl = onLanImportUrl,
+                    onUploadM3u = onLanUploadM3u,
+                    onUploadEpg = onLanUploadEpg,
+                    onDismiss = onDismissOverlay,
+                )
+            }
+            ActiveOverlay.LocalFileBrowser -> {
+                LocalFileBrowserDialog(
+                    onFileSelected = onSelectLocalFile,
+                    onOpenSystemPicker = onOpenUsbOrLocal,
+                    onDismiss = onDismissOverlay,
+                )
+            }
+            else -> Unit
         }
     }
 }

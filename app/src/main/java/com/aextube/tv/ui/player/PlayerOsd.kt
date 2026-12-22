@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import com.aextube.tv.data.repository.HealthScanProgress
 import com.aextube.tv.player.AspectRatioMode
 import com.aextube.tv.player.BufferProfile
 import com.aextube.tv.player.TrackOption
@@ -44,18 +45,24 @@ private enum class OsdSubPanel {
 @Composable
 fun PlayerOsd(
     channelTitle: String?,
+    canRefreshPlaylist: Boolean,
+    healthScan: HealthScanProgress?,
     aspectRatioMode: AspectRatioMode,
     bufferProfile: BufferProfile,
     audioTracks: List<TrackOption>,
     subtitleTracks: List<TrackOption>,
     subtitlesDisabled: Boolean,
+    onOpenEpgGuide: () -> Unit,
     onCycleAspectRatio: () -> Unit,
     onCycleBufferProfile: () -> Unit,
     onSelectAudioTrack: (TrackOption) -> Unit,
     onSelectSubtitleTrack: (TrackOption) -> Unit,
     onDisableSubtitles: () -> Unit,
     onQuickRecall: () -> Unit,
-    onOpenAddPlaylist: () -> Unit,
+    onToggleHealthScan: () -> Unit,
+    onRefreshPlaylist: () -> Unit,
+    onOpenLanUpload: () -> Unit,
+    onOpenAddUrl: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var subPanel by remember { mutableStateOf(OsdSubPanel.NONE) }
@@ -84,8 +91,15 @@ fun PlayerOsd(
 
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            item {
+                OsdActionPill(
+                    label = "EPG Guide",
+                    onClick = onOpenEpgGuide,
+                    modifier = Modifier.focusRequester(firstButtonFocus),
+                )
+            }
             item {
                 OsdActionPill(
                     label = "Audio (${audioTracks.size})",
@@ -93,7 +107,6 @@ fun PlayerOsd(
                     onClick = {
                         subPanel = if (subPanel == OsdSubPanel.AUDIO) OsdSubPanel.NONE else OsdSubPanel.AUDIO
                     },
-                    modifier = Modifier.focusRequester(firstButtonFocus),
                 )
             }
             item {
@@ -124,9 +137,35 @@ fun PlayerOsd(
                 )
             }
             item {
+                val isScanning = healthScan?.isRunning == true
                 OsdActionPill(
-                    label = "+ Add M3U URL",
-                    onClick = onOpenAddPlaylist,
+                    label = if (isScanning) {
+                        "Stop Scan (${healthScan.checked}/${healthScan.total})"
+                    } else {
+                        "Scan Dead Channels"
+                    },
+                    highlighted = isScanning,
+                    onClick = onToggleHealthScan,
+                )
+            }
+            if (canRefreshPlaylist) {
+                item {
+                    OsdActionPill(
+                        label = "Refresh Playlist",
+                        onClick = onRefreshPlaylist,
+                    )
+                }
+            }
+            item {
+                OsdActionPill(
+                    label = "LAN QR Upload",
+                    onClick = onOpenLanUpload,
+                )
+            }
+            item {
+                OsdActionPill(
+                    label = "+ Add URL",
+                    onClick = onOpenAddUrl,
                 )
             }
         }

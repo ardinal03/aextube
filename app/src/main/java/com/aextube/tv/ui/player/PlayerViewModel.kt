@@ -1,13 +1,23 @@
 package com.aextube.tv.ui.player
 
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.exoplayer.ExoPlayer
 import com.aextube.tv.data.db.ChannelEntity
 import com.aextube.tv.data.db.ChannelGroupEntity
+import com.aextube.tv.data.db.EpgProgramEntity
 import com.aextube.tv.data.db.PlaylistEntity
+import com.aextube.tv.data.lan.LanActionResult
 import com.aextube.tv.data.prefs.PreferencesRepository
+import com.aextube.tv.data.repository.ChannelHealthScanner
+import com.aextube.tv.data.repository.EpgRepository
+import com.aextube.tv.data.repository.EpgSyncResult
+import com.aextube.tv.data.repository.HealthScanProgress
 import com.aextube.tv.data.repository.ImportResult
+import com.aextube.tv.data.repository.NowNextPrograms
 import com.aextube.tv.data.repository.PlaylistRepository
 import com.aextube.tv.player.AspectRatioMode
 import com.aextube.tv.player.BufferProfile
@@ -16,6 +26,8 @@ import com.aextube.tv.player.PlaybackStatus
 import com.aextube.tv.player.StreamMediaInfo
 import com.aextube.tv.player.TrackOption
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -27,6 +39,10 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileInputStream
+import java.io.InputStream
 import javax.inject.Inject
 
 sealed interface DrawerGroupKey {
@@ -41,7 +57,10 @@ sealed interface ActiveOverlay {
     data object ZapBanner : ActiveOverlay
     data object ChannelDrawer : ActiveOverlay
     data object PlayerOsd : ActiveOverlay
+    data object EpgGrid : ActiveOverlay
     data object ImportUrlDialog : ActiveOverlay
+    data object LanUpload : ActiveOverlay
+    data object LocalFileBrowser : ActiveOverlay
     data class ChannelContextMenu(val channel: ChannelEntity) : ActiveOverlay
 }
 
@@ -60,6 +79,11 @@ data class PlayerUiState(
     val favoriteChannels: List<ChannelEntity> = emptyList(),
     val recentChannels: List<ChannelEntity> = emptyList(),
     val currentChannel: ChannelEntity? = null,
+    val nowNext: NowNextPrograms = NowNextPrograms(),
+    val epgWindowStartMs: Long = floorToHalfHour(System.currentTimeMillis()),
+    val epgProgramsByChannel: Map<Long, List<EpgProgramEntity>> = emptyMap(),
+    val isSyncingEpg: Boolean = false,
+    val healthScan: HealthScanProgress? = null,
     val playbackStatus: PlaybackStatus = PlaybackStatus.Idle,
     val mediaInfo: StreamMediaInfo = StreamMediaInfo(),
     val audioTracks: List<TrackOption> = emptyList(),
@@ -87,10 +111,17 @@ data class PlayerUiState(
         }
 }
 
+private fun floorToHalfHour(epochMs: Long): Long {
+    val halfHourMs = 30L * 60L * 1000L
+    return (epochMs / halfHourMs) * halfHourMs
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class PlayerViewModel @Inject constructor(
     private val playlistRepository: PlaylistRepository,
+    private val epgRepository: EpgRepository,
+    private val channelHealthScanner: ChannelHealthScanner,
     private val preferencesRepository: PreferencesRepository,
     private val playerController: LivePlayerController,
 ) : ViewModel() {
@@ -103,10 +134,10 @@ class PlayerViewModel @Inject constructor(
     private var bannerAutoHideJob: Job? = null
     private var watchHistoryRecordJob: Job? = null
     private var toastClearJob: Job? = null
+    private var healthScanJob: Job? = null
     private var hasAutoTunedForPlaylistId: Long? = null
 
     init {
-        // Attach scope synchronously BEFORE any playlist observer can trigger playback
         playerController.attachScope(viewModelScope, BufferProfile.BALANCED)
 
         viewModelScope.launch {
@@ -205,6 +236,7 @@ class PlayerViewModel @Inject constructor(
         _uiState.update {
             it.copy(
                 currentChannel = channel,
+                nowNext = NowNextPrograms(),
                 overlay = if (showBanner) ActiveOverlay.ZapBanner else ActiveOverlay.None,
             )
         }
@@ -213,6 +245,16 @@ class PlayerViewModel @Inject constructor(
             scheduleBannerAutoHide()
         }
         scheduleWatchHistoryRecord(channel)
+        refreshNowNext(channel)
+    }
+
+    private fun refreshNowNext(channel: ChannelEntity) {
+        viewModelScope.launch {
+            val programs = epgRepository.getNowNext(channel)
+            if (_uiState.value.currentChannel?.id == channel.id) {
+                _uiState.update { it.copy(nowNext = programs) }
+            }
+        }
     }
 
     fun zapNext() {
@@ -261,8 +303,68 @@ class PlayerViewModel @Inject constructor(
         _uiState.update { it.copy(overlay = ActiveOverlay.PlayerOsd) }
     }
 
+    fun openEpgGrid() {
+        bannerAutoHideJob?.cancel()
+        val startMs = floorToHalfHour(System.currentTimeMillis())
+        _uiState.update {
+            it.copy(
+                overlay = ActiveOverlay.EpgGrid,
+                epgWindowStartMs = startMs,
+            )
+        }
+        loadEpgWindow(startMs)
+    }
+
+    fun shiftEpgWindow(deltaHours: Int) {
+        val nextStart = _uiState.value.epgWindowStartMs + deltaHours * 3_600_000L
+        _uiState.update { it.copy(epgWindowStartMs = nextStart) }
+        loadEpgWindow(nextStart)
+    }
+
+    fun resetEpgWindowToNow() {
+        val nowStart = floorToHalfHour(System.currentTimeMillis())
+        _uiState.update { it.copy(epgWindowStartMs = nowStart) }
+        loadEpgWindow(nowStart)
+    }
+
+    private fun loadEpgWindow(windowStartMs: Long) {
+        viewModelScope.launch {
+            val channels = _uiState.value.allVisibleChannels.take(150)
+            val programs = epgRepository.getWindowProgramsByChannel(
+                channels = channels,
+                windowStartMs = windowStartMs,
+                windowEndMs = windowStartMs + 3L * 3_600_000L,
+            )
+            _uiState.update { it.copy(epgProgramsByChannel = programs) }
+        }
+    }
+
+    fun syncActiveEpg() {
+        val epgUrl = _uiState.value.activePlaylist?.epgUrl
+        if (epgUrl.isNullOrBlank()) {
+            showToast("No EPG URL in playlist — upload XMLTV via LAN QR")
+            return
+        }
+        if (_uiState.value.isSyncingEpg) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSyncingEpg = true) }
+            when (val res = epgRepository.syncFromUrl(epgUrl)) {
+                is EpgSyncResult.Success -> {
+                    showToast("EPG synced (${res.programCount} programs)")
+                    loadEpgWindow(_uiState.value.epgWindowStartMs)
+                    _uiState.value.currentChannel?.let { refreshNowNext(it) }
+                }
+                is EpgSyncResult.Failure -> {
+                    showToast(res.reason)
+                }
+            }
+            _uiState.update { it.copy(isSyncingEpg = false) }
+        }
+    }
+
     fun showZapBanner() {
         _uiState.update { it.copy(overlay = ActiveOverlay.ZapBanner) }
+        _uiState.value.currentChannel?.let { refreshNowNext(it) }
         scheduleBannerAutoHide()
     }
 
@@ -274,6 +376,16 @@ class PlayerViewModel @Inject constructor(
                 importState = ImportUiState.Idle,
             )
         }
+    }
+
+    fun openLanUpload() {
+        bannerAutoHideJob?.cancel()
+        _uiState.update { it.copy(overlay = ActiveOverlay.LanUpload) }
+    }
+
+    fun openLocalFileBrowser() {
+        bannerAutoHideJob?.cancel()
+        _uiState.update { it.copy(overlay = ActiveOverlay.LocalFileBrowser) }
     }
 
     fun openChannelContextMenu(channel: ChannelEntity) {
@@ -359,21 +471,61 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
+    fun toggleHealthScan(includeHiddenForRecheck: Boolean = false) {
+        if (_uiState.value.healthScan?.isRunning == true) {
+            healthScanJob?.cancel()
+            healthScanJob = null
+            _uiState.update { it.copy(healthScan = null) }
+            showToast("Dead-channel scan stopped")
+            return
+        }
+
+        val playlistId = _uiState.value.activePlaylist?.id ?: return
+        _uiState.update { it.copy(overlay = ActiveOverlay.None) }
+        showToast("Scanning channels online...")
+
+        healthScanJob = viewModelScope.launch {
+            try {
+                val final = channelHealthScanner.scanPlaylist(
+                    playlistId = playlistId,
+                    includeHiddenForRecheck = includeHiddenForRecheck,
+                    onProgress = { progress ->
+                        _uiState.update { it.copy(healthScan = progress) }
+                    },
+                )
+                showToast("Scan complete: ${final.aliveCount} alive, ${final.deadCount} hidden")
+                delay(2_500L)
+                _uiState.update { it.copy(healthScan = null) }
+            } catch (_: CancellationException) {
+                _uiState.update { it.copy(healthScan = null) }
+            }
+        }
+    }
+
+    fun refreshActivePlaylist() {
+        val playlistId = _uiState.value.activePlaylist?.id ?: return
+        _uiState.update { it.copy(overlay = ActiveOverlay.None) }
+        showToast("Refreshing playlist online...")
+        viewModelScope.launch {
+            when (val res = playlistRepository.refreshPlaylist(playlistId)) {
+                is ImportResult.Success -> {
+                    showToast("Refreshed ${res.channelCount} channels")
+                    if (!res.epgUrl.isNullOrBlank()) {
+                        epgRepository.syncFromUrl(res.epgUrl)
+                    }
+                }
+                is ImportResult.Failure -> showToast(res.reason)
+            }
+        }
+    }
+
     fun importPlaylistFromUrl(name: String, url: String) {
         if (_uiState.value.importState is ImportUiState.Importing) return
         viewModelScope.launch {
             _uiState.update { it.copy(importState = ImportUiState.Importing) }
             when (val result = playlistRepository.importFromUrl(name, url)) {
                 is ImportResult.Success -> {
-                    hasAutoTunedForPlaylistId = null
-                    _uiState.update {
-                        it.copy(
-                            importState = ImportUiState.Idle,
-                            overlay = ActiveOverlay.None,
-                            selectedGroupKey = DrawerGroupKey.All,
-                        )
-                    }
-                    showToast("Imported ${result.channelCount} channels")
+                    onPlaylistImported(result)
                 }
                 is ImportResult.Failure -> {
                     _uiState.update { it.copy(importState = ImportUiState.Error(result.reason)) }
@@ -381,6 +533,148 @@ class PlayerViewModel @Inject constructor(
             }
         }
     }
+
+    suspend fun handleLanImportUrl(type: String, name: String, url: String): LanActionResult {
+        return if (type == "epg") {
+            when (val res = epgRepository.syncFromUrl(url)) {
+                is EpgSyncResult.Success -> {
+                    showToast("EPG synced (${res.programCount} programs)")
+                    LanActionResult(true, "EPG synced (${res.programCount} programs)")
+                }
+                is EpgSyncResult.Failure -> LanActionResult(false, res.reason)
+            }
+        } else {
+            when (val res = playlistRepository.importFromUrl(name, url)) {
+                is ImportResult.Success -> {
+                    onPlaylistImported(res)
+                    LanActionResult(true, "Imported ${res.channelCount} channels!", playlistImported = true)
+                }
+                is ImportResult.Failure -> LanActionResult(false, res.reason)
+            }
+        }
+    }
+
+    suspend fun handleLanUploadM3u(name: String, stream: InputStream): LanActionResult {
+        return when (
+            val res = playlistRepository.importFromStream(
+                name = name,
+                sourceType = "LAN",
+                sourceUri = "lan://$name",
+                inputStream = stream,
+            )
+        ) {
+            is ImportResult.Success -> {
+                onPlaylistImported(res)
+                LanActionResult(true, "Imported ${res.channelCount} channels!", playlistImported = true)
+            }
+            is ImportResult.Failure -> LanActionResult(false, res.reason)
+        }
+    }
+
+    suspend fun handleLanUploadEpg(stream: InputStream): LanActionResult {
+        return when (val res = epgRepository.importFromStream(stream)) {
+            is EpgSyncResult.Success -> {
+                showToast("EPG uploaded (${res.programCount} programs)")
+                LanActionResult(true, "EPG loaded (${res.programCount} programs)")
+            }
+            is EpgSyncResult.Failure -> LanActionResult(false, res.reason)
+        }
+    }
+
+    fun importLocalFile(file: File) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(overlay = ActiveOverlay.None) }
+            showToast("Importing ${file.name}...")
+            val lower = file.name.lowercase()
+            if (lower.endsWith(".xml") || lower.endsWith(".xml.gz")) {
+                val res = withContext(Dispatchers.IO) {
+                    FileInputStream(file).use { epgRepository.importFromStream(it) }
+                }
+                when (res) {
+                    is EpgSyncResult.Success -> showToast("EPG loaded (${res.programCount} programs)")
+                    is EpgSyncResult.Failure -> showToast(res.reason)
+                }
+            } else {
+                val res = withContext(Dispatchers.IO) {
+                    FileInputStream(file).use { stream ->
+                        playlistRepository.importFromStream(
+                            name = file.nameWithoutExtension,
+                            sourceType = "LOCAL",
+                            sourceUri = file.absolutePath,
+                            inputStream = stream,
+                        )
+                    }
+                }
+                when (res) {
+                    is ImportResult.Success -> onPlaylistImported(res)
+                    is ImportResult.Failure -> showToast(res.reason)
+                }
+            }
+        }
+    }
+
+    fun importLocalUri(context: Context, uri: Uri) {
+        viewModelScope.launch {
+            val fileName = resolveDisplayName(context, uri) ?: "Imported Playlist"
+            _uiState.update { it.copy(overlay = ActiveOverlay.None) }
+            showToast("Importing $fileName...")
+            val lower = fileName.lowercase()
+            val stream = withContext(Dispatchers.IO) {
+                runCatching { context.contentResolver.openInputStream(uri) }.getOrNull()
+            }
+            if (stream == null) {
+                showToast("Unable to read selected file")
+                return@launch
+            }
+
+            if (lower.endsWith(".xml") || lower.endsWith(".xml.gz")) {
+                val res = withContext(Dispatchers.IO) { stream.use { epgRepository.importFromStream(it) } }
+                when (res) {
+                    is EpgSyncResult.Success -> showToast("EPG loaded (${res.programCount} programs)")
+                    is EpgSyncResult.Failure -> showToast(res.reason)
+                }
+            } else {
+                val res = withContext(Dispatchers.IO) {
+                    stream.use { input ->
+                        playlistRepository.importFromStream(
+                            name = fileName.substringBeforeLast('.').ifBlank { fileName },
+                            sourceType = "LOCAL",
+                            sourceUri = uri.toString(),
+                            inputStream = input,
+                        )
+                    }
+                }
+                when (res) {
+                    is ImportResult.Success -> onPlaylistImported(res)
+                    is ImportResult.Failure -> showToast(res.reason)
+                }
+            }
+        }
+    }
+
+    private fun onPlaylistImported(result: ImportResult.Success) {
+        hasAutoTunedForPlaylistId = null
+        _uiState.update {
+            it.copy(
+                importState = ImportUiState.Idle,
+                overlay = ActiveOverlay.None,
+                selectedGroupKey = DrawerGroupKey.All,
+            )
+        }
+        showToast("Imported ${result.channelCount} channels")
+        if (!result.epgUrl.isNullOrBlank()) {
+            viewModelScope.launch {
+                epgRepository.syncFromUrl(result.epgUrl)
+            }
+        }
+    }
+
+    private fun resolveDisplayName(context: Context, uri: Uri): String? =
+        runCatching {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+        }.getOrNull() ?: uri.lastPathSegment
 
     fun showToast(message: String) {
         toastClearJob?.cancel()
@@ -421,6 +715,7 @@ class PlayerViewModel @Inject constructor(
 
     override fun onCleared() {
         super.onCleared()
+        healthScanJob?.cancel()
         playerController.release()
     }
 

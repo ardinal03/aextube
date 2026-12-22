@@ -41,9 +41,13 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.aextube.tv.data.db.ChannelEntity
+import com.aextube.tv.data.repository.HealthScanProgress
 import com.aextube.tv.player.PlaybackStatus
 import com.aextube.tv.ui.components.TvFocusCard
+import com.aextube.tv.ui.epg.EpgGridOverlay
 import com.aextube.tv.ui.onboarding.ImportUrlDialog
+import com.aextube.tv.ui.onboarding.LanUploadOverlay
+import com.aextube.tv.ui.onboarding.LocalFileBrowserDialog
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -51,6 +55,7 @@ fun PlayerScreen(
     uiState: PlayerUiState,
     exoPlayer: ExoPlayer?,
     viewModel: PlayerViewModel,
+    onLaunchSystemFilePicker: () -> Unit,
 ) {
     val context = LocalContext.current
     val playerFocus = remember { FocusRequester() }
@@ -101,6 +106,10 @@ fun PlayerScreen(
                         }
                         KeyEvent.KEYCODE_CHANNEL_DOWN -> {
                             viewModel.zapPrevious()
+                            return@onPreviewKeyEvent true
+                        }
+                        KeyEvent.KEYCODE_GUIDE -> {
+                            viewModel.openEpgGrid()
                             return@onPreviewKeyEvent true
                         }
                         KeyEvent.KEYCODE_LAST_CHANNEL -> {
@@ -217,6 +226,7 @@ fun PlayerScreen(
                         channel = channel,
                         groupName = uiState.currentGroupName,
                         mediaInfo = uiState.mediaInfo,
+                        nowNext = uiState.nowNext,
                         modifier = Modifier.align(Alignment.BottomCenter),
                     )
                 }
@@ -237,25 +247,62 @@ fun PlayerScreen(
             ActiveOverlay.PlayerOsd -> {
                 PlayerOsd(
                     channelTitle = uiState.currentChannel?.let { "${it.channelNumber}. ${it.name}" },
+                    canRefreshPlaylist = uiState.activePlaylist?.sourceType == "URL",
+                    healthScan = uiState.healthScan,
                     aspectRatioMode = uiState.aspectRatioMode,
                     bufferProfile = uiState.bufferProfile,
                     audioTracks = uiState.audioTracks,
                     subtitleTracks = uiState.subtitleTracks,
                     subtitlesDisabled = uiState.subtitlesDisabled,
+                    onOpenEpgGuide = viewModel::openEpgGrid,
                     onCycleAspectRatio = viewModel::cycleAspectRatio,
                     onCycleBufferProfile = viewModel::cycleBufferProfile,
                     onSelectAudioTrack = viewModel::selectAudioTrack,
                     onSelectSubtitleTrack = viewModel::selectSubtitleTrack,
                     onDisableSubtitles = viewModel::disableSubtitles,
                     onQuickRecall = viewModel::quickRecall,
-                    onOpenAddPlaylist = viewModel::openImportUrlDialog,
+                    onToggleHealthScan = { viewModel.toggleHealthScan() },
+                    onRefreshPlaylist = viewModel::refreshActivePlaylist,
+                    onOpenLanUpload = viewModel::openLanUpload,
+                    onOpenAddUrl = viewModel::openImportUrlDialog,
                     modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
+            ActiveOverlay.EpgGrid -> {
+                EpgGridOverlay(
+                    channels = uiState.allVisibleChannels,
+                    currentChannelId = uiState.currentChannel?.id,
+                    windowStartMs = uiState.epgWindowStartMs,
+                    programsByChannel = uiState.epgProgramsByChannel,
+                    isSyncingEpg = uiState.isSyncingEpg,
+                    hasEpgUrl = !uiState.activePlaylist?.epgUrl.isNullOrBlank(),
+                    onShiftWindowHours = viewModel::shiftEpgWindow,
+                    onResetToNow = viewModel::resetEpgWindowToNow,
+                    onSyncEpg = viewModel::syncActiveEpg,
+                    onOpenLanUpload = viewModel::openLanUpload,
+                    onTuneChannel = { viewModel.tuneChannel(it, showBanner = true) },
+                    onDismiss = viewModel::closeOverlay,
                 )
             }
             ActiveOverlay.ImportUrlDialog -> {
                 ImportUrlDialog(
                     importState = uiState.importState,
                     onImport = viewModel::importPlaylistFromUrl,
+                    onDismiss = viewModel::closeOverlay,
+                )
+            }
+            ActiveOverlay.LanUpload -> {
+                LanUploadOverlay(
+                    onImportUrl = viewModel::handleLanImportUrl,
+                    onUploadM3u = viewModel::handleLanUploadM3u,
+                    onUploadEpg = viewModel::handleLanUploadEpg,
+                    onDismiss = viewModel::closeOverlay,
+                )
+            }
+            ActiveOverlay.LocalFileBrowser -> {
+                LocalFileBrowserDialog(
+                    onFileSelected = viewModel::importLocalFile,
+                    onOpenSystemPicker = onLaunchSystemFilePicker,
                     onDismiss = viewModel::closeOverlay,
                 )
             }
@@ -268,6 +315,17 @@ fun PlayerScreen(
                     onDismiss = viewModel::openDrawer,
                 )
             }
+        }
+
+        // Floating dead-channel health scan progress indicator (top-left)
+        uiState.healthScan?.takeIf { it.isRunning }?.let { scan ->
+            HealthScanBanner(
+                progress = scan,
+                onStop = { viewModel.toggleHealthScan() },
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(horizontal = 36.dp, vertical = 24.dp),
+            )
         }
 
         // Non-intrusive top-right toast feedback
@@ -443,6 +501,44 @@ private fun ChannelContextDialog(
             )
             CompactTvButton(label = "Hide Channel", onClick = onHide)
             CompactTvButton(label = "Back", onClick = onDismiss)
+        }
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun HealthScanBanner(
+    progress: HealthScanProgress,
+    onStop: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    androidx.compose.foundation.layout.Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color(0xE6151C2B))
+            .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp))
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = "Scanning ${progress.checked}/${progress.total} • Alive: ${progress.aliveCount} • Dead: ${progress.deadCount}",
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        TvFocusCard(
+            onClick = onStop,
+            containerColor = Color(0xFF7F1D1D),
+            focusedContainerColor = Color(0xFFDC2626),
+        ) {
+            Text(
+                text = "Stop",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            )
         }
     }
 }

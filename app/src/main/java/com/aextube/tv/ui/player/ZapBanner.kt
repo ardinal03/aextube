@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,7 +29,11 @@ import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.aextube.tv.data.db.ChannelEntity
+import com.aextube.tv.data.repository.NowNextPrograms
 import com.aextube.tv.player.StreamMediaInfo
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -36,9 +41,11 @@ fun ZapBanner(
     channel: ChannelEntity,
     groupName: String?,
     mediaInfo: StreamMediaInfo,
+    nowNext: NowNextPrograms = NowNextPrograms(),
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val timeFmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
 
     Row(
         modifier = modifier
@@ -96,6 +103,25 @@ fun ZapBanner(
                     text = groupName,
                     fontSize = 14.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            nowNext.now?.let { nowProg ->
+                Text(
+                    text = "NOW: ${nowProg.title} (${timeFmt.format(Date(nowProg.startEpochMs))}-${timeFmt.format(Date(nowProg.endEpochMs))})",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            nowNext.next?.let { nextProg ->
+                Text(
+                    text = "NEXT: ${nextProg.title} (${timeFmt.format(Date(nextProg.startEpochMs))})",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.secondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
