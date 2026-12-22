@@ -49,6 +49,8 @@ import com.aextube.tv.player.AspectRatioMode
 import com.aextube.tv.player.BufferProfile
 import com.aextube.tv.player.TrackOption
 import com.aextube.tv.ui.components.TvFocusCard
+import com.aextube.tv.ui.theme.AexColors
+import com.aextube.tv.ui.theme.aexGlassSurface
 
 private enum class OsdSubPanel {
     NONE,
@@ -88,8 +90,11 @@ fun PlayerOsd(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 36.dp, vertical = 22.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(Color(0xEB0D121D))
+            .aexGlassSurface(
+                shape = RoundedCornerShape(20.dp),
+                accentTint = AexColors.AccentBlue,
+                surfaceAlpha = 0.88f,
+            )
             .pointerInput(Unit) { detectTapGestures {} }
             .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
@@ -98,7 +103,8 @@ fun PlayerOsd(
                 text = channelTitle,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
+                letterSpacing = (-0.15).sp,
+                color = AexColors.AccentSky,
             )
             Spacer(modifier = Modifier.height(12.dp))
         }
@@ -234,9 +240,10 @@ private fun OsdIconTile(
     TvFocusCard(
         onClick = onClick,
         modifier = modifier.widthIn(min = 84.dp),
-        shape = RoundedCornerShape(12.dp),
-        containerColor = if (highlighted) Color(0xFF0C4A6E) else Color(0xFF1A2234),
-        focusedContainerColor = Color(0xFF0369A1),
+        shape = RoundedCornerShape(14.dp),
+        containerColor = if (highlighted) AexColors.PrimaryContainer else AexColors.SlateSurfaceHigh,
+        focusedContainerColor = AexColors.AccentBlue,
+        focusedBorderColor = AexColors.AccentSky,
         focusedScale = 1.05f,
     ) {
         Column(
@@ -247,14 +254,14 @@ private fun OsdIconTile(
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = if (highlighted) Color(0xFF38BDF8) else Color(0xFFE2E8F0),
+                tint = if (highlighted) AexColors.AccentSky else AexColors.TextPrimary,
                 modifier = Modifier.size(22.dp),
             )
             Text(
                 text = label,
                 fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Medium,
+                color = AexColors.TextPrimary,
             )
         }
     }
@@ -269,8 +276,9 @@ private fun TrackChoicePill(
 ) {
     TvFocusCard(
         onClick = onClick,
-        containerColor = if (selected) Color(0xFF0C4A6E) else Color(0xFF1E293B),
-        focusedContainerColor = Color(0xFF0369A1),
+        shape = RoundedCornerShape(12.dp),
+        containerColor = if (selected) AexColors.PrimaryContainer else AexColors.SlateSurfaceHigh,
+        focusedContainerColor = AexColors.AccentBlue,
         focusedScale = 1.04f,
     ) {
         Row(
@@ -282,15 +290,15 @@ private fun TrackChoicePill(
                 Icon(
                     imageVector = Icons.Rounded.Check,
                     contentDescription = null,
-                    tint = Color(0xFF38BDF8),
+                    tint = AexColors.AccentSky,
                     modifier = Modifier.size(16.dp),
                 )
             }
             Text(
                 text = label,
                 fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Medium,
+                color = AexColors.TextPrimary,
             )
         }
     }

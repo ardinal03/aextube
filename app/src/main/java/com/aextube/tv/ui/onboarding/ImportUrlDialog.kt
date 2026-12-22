@@ -44,6 +44,9 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.aextube.tv.ui.components.TvFocusCard
 import com.aextube.tv.ui.player.ImportUiState
+import com.aextube.tv.ui.theme.AexColors
+import com.aextube.tv.ui.theme.UbuntuFontFamily
+import com.aextube.tv.ui.theme.aexGlassSurface
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -67,7 +70,7 @@ fun ImportUrlDialog(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xCC06090F))
+            .background(AexColors.SlateBg.copy(alpha = 0.85f))
             .imePadding()
             .padding(horizontal = 24.dp, vertical = 16.dp),
         contentAlignment = Alignment.Center,
@@ -75,9 +78,11 @@ fun ImportUrlDialog(
         Column(
             modifier = Modifier
                 .width(600.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(Color(0xFF151C2B))
-                .border(1.dp, Color(0xFF334155), RoundedCornerShape(18.dp))
+                .aexGlassSurface(
+                    shape = RoundedCornerShape(22.dp),
+                    accentTint = AexColors.AccentBlue,
+                    surfaceAlpha = 0.92f,
+                )
                 .verticalScroll(rememberScrollState())
                 .padding(24.dp),
         ) {
@@ -85,7 +90,8 @@ fun ImportUrlDialog(
                 text = "Import M3U / M3U8 Playlist URL",
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
+                letterSpacing = (-0.2).sp,
+                color = AexColors.TextPrimary,
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
@@ -192,12 +198,12 @@ private fun TvTextInput(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFF0B0F19))
+            .clip(RoundedCornerShape(12.dp))
+            .background(AexColors.SlateBg)
             .border(
                 width = if (isFocused) 2.dp else 1.dp,
-                color = if (isFocused) Color(0xFF38BDF8) else Color(0xFF475569),
-                shape = RoundedCornerShape(10.dp),
+                color = if (isFocused) AexColors.AccentSky else AexColors.SlateBorder,
+                shape = RoundedCornerShape(12.dp),
             )
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
@@ -205,7 +211,7 @@ private fun TvTextInput(
             Text(
                 text = placeholder,
                 fontSize = 15.sp,
-                color = Color(0xFF64748B),
+                color = AexColors.TextMuted,
             )
         }
         BasicTextField(
@@ -214,7 +220,8 @@ private fun TvTextInput(
             enabled = enabled,
             singleLine = true,
             textStyle = TextStyle(
-                color = Color(0xFFF1F5F9),
+                fontFamily = UbuntuFontFamily,
+                color = AexColors.TextPrimary,
                 fontSize = 15.sp,
             ),
             keyboardOptions = KeyboardOptions(imeAction = imeAction),
@@ -222,7 +229,7 @@ private fun TvTextInput(
                 onNext = { onImeAction() },
                 onDone = { onImeAction() },
             ),
-            cursorBrush = SolidColor(Color(0xFF38BDF8)),
+            cursorBrush = SolidColor(AexColors.AccentSky),
             modifier = Modifier
                 .fillMaxWidth()
                 .onFocusChanged { isFocused = it.isFocused },
@@ -241,17 +248,18 @@ private fun DialogButton(
     TvFocusCard(
         onClick = onClick,
         enabled = enabled,
+        shape = RoundedCornerShape(12.dp),
         modifier = modifier.alpha(if (enabled) 1f else 0.45f),
-        containerColor = if (isPrimary) Color(0xFF0284C7) else Color(0xFF1E293B),
-        focusedContainerColor = if (isPrimary) Color(0xFF38BDF8) else Color(0xFF334155),
-        focusedBorderColor = Color(0xFFE0F2FE),
+        containerColor = if (isPrimary) AexColors.AccentBlue else AexColors.SlateSurfaceHigh,
+        focusedContainerColor = if (isPrimary) AexColors.AccentSky else AexColors.SlateBorder,
+        focusedBorderColor = AexColors.AccentSky,
         focusedScale = 1.04f,
     ) {
         Text(
             text = label,
             fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = if (isPrimary) Color(0xFF04101B) else Color(0xFFF1F5F9),
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 11.dp),
         )
     }

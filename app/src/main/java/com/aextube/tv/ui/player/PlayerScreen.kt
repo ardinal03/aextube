@@ -46,10 +46,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Refresh
@@ -76,6 +76,9 @@ import com.aextube.tv.ui.onboarding.LocalFileBrowserDialog
 import com.aextube.tv.ui.search.SearchOverlay
 import com.aextube.tv.ui.settings.ParentalPinDialog
 import com.aextube.tv.ui.settings.SettingsOverlay
+import com.aextube.tv.ui.theme.AexColors
+import com.aextube.tv.ui.theme.UbuntuMonoFontFamily
+import com.aextube.tv.ui.theme.aexGlassSurface
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -484,15 +487,18 @@ fun PlayerScreen(
         if (uiState.numericZapBuffer.isNotEmpty()) {
             Text(
                 text = "CH ${uiState.numericZapBuffer}_",
-                fontSize = 28.sp,
+                fontSize = 26.sp,
+                fontFamily = UbuntuMonoFontFamily,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
+                color = AexColors.AccentSky,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(horizontal = 36.dp, vertical = 28.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xE60B0F19))
-                    .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+                    .aexGlassSurface(
+                        shape = RoundedCornerShape(14.dp),
+                        borderColor = AexColors.AccentBlue,
+                        surfaceAlpha = 0.88f,
+                    )
                     .padding(horizontal = 20.dp, vertical = 10.dp),
             )
         }
@@ -527,13 +533,15 @@ fun PlayerScreen(
                 text = msg,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = AexColors.TextPrimary,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = 24.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xDD151C2B))
-                    .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp))
+                    .aexGlassSurface(
+                        shape = RoundedCornerShape(12.dp),
+                        borderColor = AexColors.AccentBlue,
+                        surfaceAlpha = 0.88f,
+                    )
                     .padding(horizontal = 16.dp, vertical = 9.dp),
             )
         }
@@ -549,8 +557,10 @@ private fun BufferingPill(
 ) {
     androidx.compose.foundation.layout.Row(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(Color(0xB80B0F19))
+            .aexGlassSurface(
+                shape = RoundedCornerShape(20.dp),
+                surfaceAlpha = 0.78f,
+            )
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -558,21 +568,21 @@ private fun BufferingPill(
         Icon(
             imageVector = Icons.Rounded.Sync,
             contentDescription = "Buffering",
-            tint = Color(0xFF38BDF8),
+            tint = AexColors.AccentSky,
             modifier = Modifier.size(16.dp),
         )
         Text(
             text = if (isSlow) "Slow" else "Loading",
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
-            color = Color(0xFFE2E8F0),
+            color = AexColors.TextPrimary,
         )
         if (isSlow) {
             TvFocusCard(
                 onClick = onSkipNext,
                 shape = RoundedCornerShape(14.dp),
-                containerColor = Color(0xFF1E293B),
-                focusedContainerColor = Color(0xFF0284C7),
+                containerColor = AexColors.SlateSurfaceHigh,
+                focusedContainerColor = AexColors.AccentBlue,
                 focusedScale = 1.04f,
             ) {
                 androidx.compose.foundation.layout.Row(
@@ -590,7 +600,7 @@ private fun BufferingPill(
                         text = "Skip",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = AexColors.TextPrimary,
                     )
                 }
             }
@@ -608,8 +618,11 @@ private fun ReconnectingPill(
 ) {
     androidx.compose.foundation.layout.Row(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(Color(0xC00B0F19))
+            .aexGlassSurface(
+                shape = RoundedCornerShape(20.dp),
+                borderColor = AexColors.AccentBlue,
+                surfaceAlpha = 0.80f,
+            )
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -617,20 +630,21 @@ private fun ReconnectingPill(
         Icon(
             imageVector = Icons.Rounded.Refresh,
             contentDescription = "Reconnecting",
-            tint = MaterialTheme.colorScheme.primary,
+            tint = AexColors.AccentSky,
             modifier = Modifier.size(16.dp),
         )
         Text(
             text = "$attempt/$maxAttempts",
             fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary,
+            fontFamily = UbuntuMonoFontFamily,
+            fontWeight = FontWeight.Bold,
+            color = AexColors.AccentSky,
         )
         TvFocusCard(
             onClick = onSkipNext,
             shape = RoundedCornerShape(14.dp),
-            containerColor = Color(0xFF1E293B),
-            focusedContainerColor = Color(0xFF0284C7),
+            containerColor = AexColors.SlateSurfaceHigh,
+            focusedContainerColor = AexColors.AccentBlue,
             focusedScale = 1.04f,
         ) {
             androidx.compose.foundation.layout.Row(
@@ -648,7 +662,7 @@ private fun ReconnectingPill(
                     text = "Skip",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = AexColors.TextPrimary,
                 )
             }
         }
@@ -675,9 +689,12 @@ private fun ErrorOverlay(
     Column(
         modifier = modifier
             .width(440.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xEB141A28))
-            .border(1.dp, MaterialTheme.colorScheme.error, RoundedCornerShape(16.dp))
+            .aexGlassSurface(
+                shape = RoundedCornerShape(20.dp),
+                accentTint = AexColors.RoseError,
+                borderColor = AexColors.RoseError,
+                surfaceAlpha = 0.90f,
+            )
             .padding(22.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -686,19 +703,21 @@ private fun ErrorOverlay(
             text = channelName ?: "Playback Error",
             fontSize = 19.sp,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.error,
+            letterSpacing = (-0.2).sp,
+            color = AexColors.OnErrorContainer,
         )
         Text(
             text = message,
             fontSize = 13.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = AexColors.TextSecondary,
         )
         if (autoSkipCountdownSec != null) {
             Text(
                 text = "Auto-skip in ${autoSkipCountdownSec}s",
                 fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
+                fontFamily = UbuntuMonoFontFamily,
+                fontWeight = FontWeight.Bold,
+                color = AexColors.AccentSky,
             )
         }
         Spacer(modifier = Modifier.height(2.dp))
@@ -723,7 +742,7 @@ private fun ErrorOverlay(
                 modifier = if (!isLikelyDead) Modifier.focusRequester(primaryFocus) else Modifier,
             )
         }
-        CompactTvButton(icon = Icons.Rounded.FormatListBulleted, label = "Channels", onClick = onOpenChannels)
+        CompactTvButton(icon = Icons.AutoMirrored.Rounded.FormatListBulleted, label = "Channels", onClick = onOpenChannels)
     }
 }
 
@@ -737,9 +756,11 @@ private fun SleepTimerWarningBanner(
 ) {
     androidx.compose.foundation.layout.Row(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xF0141A28))
-            .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+            .aexGlassSurface(
+                shape = RoundedCornerShape(14.dp),
+                borderColor = AexColors.AccentBlue,
+                surfaceAlpha = 0.90f,
+            )
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -747,37 +768,41 @@ private fun SleepTimerWarningBanner(
         Icon(
             imageVector = Icons.Rounded.Bedtime,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
+            tint = AexColors.AccentSky,
             modifier = Modifier.size(18.dp),
         )
         Text(
             text = "${remainingSeconds}s",
             fontSize = 15.sp,
+            fontFamily = UbuntuMonoFontFamily,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = AexColors.TextPrimary,
         )
         TvFocusCard(
             onClick = onExtend15m,
-            containerColor = Color(0xFF0284C7),
-            focusedContainerColor = Color(0xFF38BDF8),
+            shape = RoundedCornerShape(10.dp),
+            containerColor = AexColors.AccentBlue,
+            focusedContainerColor = AexColors.AccentSky,
         ) {
             Text(
                 text = "+15m",
                 fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color(0xFF04101B),
+                fontFamily = UbuntuMonoFontFamily,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             )
         }
         TvFocusCard(
             onClick = onCancel,
-            containerColor = Color(0xFF334155),
-            focusedContainerColor = Color(0xFF475569),
+            shape = RoundedCornerShape(10.dp),
+            containerColor = AexColors.SlateSurfaceHigh,
+            focusedContainerColor = AexColors.SlateBorder,
         ) {
             Icon(
                 imageVector = Icons.Rounded.Close,
                 contentDescription = "Cancel",
-                tint = Color.White,
+                tint = AexColors.TextPrimary,
                 modifier = Modifier.padding(6.dp).size(16.dp),
             )
         }
@@ -801,15 +826,17 @@ private fun ChannelContextDialog(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xB306090F)),
+            .background(AexColors.SlateBg.copy(alpha = 0.72f)),
         contentAlignment = Alignment.Center,
     ) {
         Column(
             modifier = Modifier
                 .width(340.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(Color(0xFF141A28))
-                .border(1.dp, Color(0xFF334155), RoundedCornerShape(16.dp))
+                .aexGlassSurface(
+                    shape = RoundedCornerShape(20.dp),
+                    accentTint = AexColors.AccentBlue,
+                    surfaceAlpha = 0.92f,
+                )
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -817,7 +844,8 @@ private fun ChannelContextDialog(
                 text = channel.name,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
+                letterSpacing = (-0.2).sp,
+                color = AexColors.TextPrimary,
             )
             CompactTvButton(
                 icon = if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarOutline,
@@ -831,7 +859,7 @@ private fun ChannelContextDialog(
                 onClick = onToggleLock,
             )
             CompactTvButton(icon = Icons.Rounded.VisibilityOff, label = "Hide Channel", onClick = onHide)
-            CompactTvButton(icon = Icons.Rounded.ArrowBack, label = "Back", onClick = onDismiss)
+            CompactTvButton(icon = Icons.AutoMirrored.Rounded.ArrowBack, label = "Back", onClick = onDismiss)
         }
     }
 }
@@ -845,9 +873,11 @@ private fun HealthScanBanner(
 ) {
     androidx.compose.foundation.layout.Row(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(Color(0xE6141A28))
-            .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(20.dp))
+            .aexGlassSurface(
+                shape = RoundedCornerShape(20.dp),
+                borderColor = AexColors.AccentBlue,
+                surfaceAlpha = 0.88f,
+            )
             .padding(horizontal = 14.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -855,20 +885,21 @@ private fun HealthScanBanner(
         Icon(
             imageVector = Icons.Rounded.Sync,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
+            tint = AexColors.AccentSky,
             modifier = Modifier.size(16.dp),
         )
         Text(
             text = "${progress.checked}/${progress.total} • OK ${progress.aliveCount} • Dead ${progress.deadCount}",
-            fontSize = 13.sp,
+            fontSize = 12.sp,
+            fontFamily = UbuntuMonoFontFamily,
             fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = AexColors.TextPrimary,
         )
         TvFocusCard(
             onClick = onStop,
             shape = RoundedCornerShape(14.dp),
-            containerColor = Color(0xFF7F1D1D),
-            focusedContainerColor = Color(0xFFDC2626),
+            containerColor = AexColors.ErrorContainer,
+            focusedContainerColor = AexColors.RoseError,
         ) {
             Icon(
                 imageVector = Icons.Rounded.Stop,
@@ -891,8 +922,9 @@ private fun CompactTvButton(
     TvFocusCard(
         onClick = onClick,
         modifier = modifier.width(260.dp),
-        containerColor = Color(0xFF1E293B),
-        focusedContainerColor = Color(0xFF0284C7),
+        shape = RoundedCornerShape(12.dp),
+        containerColor = AexColors.SlateSurfaceHigh,
+        focusedContainerColor = AexColors.AccentBlue,
         focusedScale = 1.03f,
     ) {
         androidx.compose.foundation.layout.Row(
@@ -903,14 +935,14 @@ private fun CompactTvButton(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = Color(0xFFE2E8F0),
+                tint = AexColors.TextPrimary,
                 modifier = Modifier.size(18.dp),
             )
             Text(
                 text = label,
                 fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Medium,
+                color = AexColors.TextPrimary,
             )
         }
     }

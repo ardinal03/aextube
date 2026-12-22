@@ -49,6 +49,9 @@ import androidx.tv.material3.Text
 import com.aextube.tv.data.db.ChannelEntity
 import com.aextube.tv.data.db.EpgProgramEntity
 import com.aextube.tv.ui.components.TvFocusCard
+import com.aextube.tv.ui.theme.AexColors
+import com.aextube.tv.ui.theme.UbuntuMonoFontFamily
+import com.aextube.tv.ui.theme.aexAmbientBackdrop
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -88,7 +91,7 @@ fun EpgGridOverlay(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xF2090D16))
+            .aexAmbientBackdrop(baseColor = AexColors.SlateBg.copy(alpha = 0.94f))
             .padding(horizontal = 36.dp, vertical = 24.dp),
     ) {
         // Top Header + Program Synopsis
@@ -169,24 +172,27 @@ fun EpgGridOverlay(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
-                .background(Color(0xFF151C2B))
+                .clip(RoundedCornerShape(10.dp))
+                .background(AexColors.SlateSurface)
+                .border(1.dp, AexColors.SlateBorder, RoundedCornerShape(10.dp))
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Channel",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.secondary,
+                text = "CHANNEL",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.8.sp,
+                color = AexColors.TextMuted,
                 modifier = Modifier.width(210.dp),
             )
             slotLabels.forEach { slot ->
                 Text(
                     text = slot,
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
+                    fontFamily = UbuntuMonoFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    color = AexColors.AccentSky,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -222,8 +228,8 @@ fun EpgGridOverlay(
                                     focusedProgram = rowPrograms.firstOrNull()
                                 }
                             },
-                        containerColor = if (isPlaying) Color(0xFF16324F) else Color(0xFF141B29),
-                        focusedContainerColor = Color(0xFF233554),
+                        containerColor = if (isPlaying) AexColors.PrimaryContainer else AexColors.SlateSurface,
+                        focusedContainerColor = AexColors.SlateSurfaceHigh,
                         focusedScale = 1.02f,
                     ) {
                         Row(
@@ -235,15 +241,16 @@ fun EpgGridOverlay(
                             Text(
                                 text = channel.channelNumber.toString(),
                                 fontSize = 13.sp,
+                                fontFamily = UbuntuMonoFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = AexColors.AccentSky,
                                 modifier = Modifier.width(34.dp),
                             )
                             Text(
                                 text = channel.name,
                                 fontSize = 14.sp,
                                 fontWeight = if (isPlaying) FontWeight.Bold else FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface,
+                                color = AexColors.TextPrimary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -258,16 +265,16 @@ fun EpgGridOverlay(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(58.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Color(0xFF101622))
-                                .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(AexColors.SlateSurface.copy(alpha = 0.7f))
+                                .border(1.dp, AexColors.SlateBorderSubtle, RoundedCornerShape(12.dp))
                                 .padding(horizontal = 14.dp),
                             contentAlignment = Alignment.CenterStart,
                         ) {
                             Text(
                                 text = "No EPG information for this time window",
                                 fontSize = 13.sp,
-                                color = Color(0xFF64748B),
+                                color = AexColors.TextMuted,
                             )
                         }
                     } else {
@@ -289,8 +296,8 @@ fun EpgGridOverlay(
                                                 focusedProgram = program
                                             }
                                         },
-                                    containerColor = if (isLiveNow) Color(0xFF1B334B) else Color(0xFF151C2B),
-                                    focusedContainerColor = Color(0xFF0369A1),
+                                    containerColor = if (isLiveNow) AexColors.PrimaryContainer else AexColors.SlateSurface,
+                                    focusedContainerColor = AexColors.AccentBlue,
                                     focusedScale = 1.02f,
                                 ) {
                                     Column(
@@ -302,15 +309,16 @@ fun EpgGridOverlay(
                                         Text(
                                             text = program.title,
                                             fontSize = 14.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.onSurface,
+                                            fontWeight = FontWeight.Medium,
+                                            color = AexColors.TextPrimary,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                         Text(
                                             text = "${timeFormat.format(Date(program.startEpochMs))} - ${timeFormat.format(Date(program.endEpochMs))}",
                                             fontSize = 12.sp,
-                                            color = if (isLiveNow) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                                            fontFamily = UbuntuMonoFontFamily,
+                                            color = if (isLiveNow) AexColors.AccentSky else AexColors.TextSecondary,
                                         )
                                     }
                                 }
@@ -332,8 +340,9 @@ private fun GuideToolbarButton(
 ) {
     TvFocusCard(
         onClick = onClick,
-        containerColor = Color(0xFF1E293B),
-        focusedContainerColor = Color(0xFF0284C7),
+        shape = RoundedCornerShape(11.dp),
+        containerColor = AexColors.SlateSurfaceHigh,
+        focusedContainerColor = AexColors.AccentBlue,
         focusedScale = 1.04f,
     ) {
         Row(
@@ -344,15 +353,15 @@ private fun GuideToolbarButton(
             Icon(
                 imageVector = icon,
                 contentDescription = label.ifEmpty { "Close" },
-                tint = Color(0xFFE2E8F0),
+                tint = AexColors.AccentSky,
                 modifier = Modifier.size(16.dp),
             )
             if (label.isNotEmpty()) {
                 Text(
                     text = label,
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Medium,
+                    color = AexColors.TextPrimary,
                 )
             }
         }

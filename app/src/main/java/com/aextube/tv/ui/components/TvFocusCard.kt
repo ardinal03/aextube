@@ -20,9 +20,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.aextube.tv.ui.theme.AexColors
 
 /**
- * Unified TV & pointer-friendly focusable container.
+ * Unified TV & pointer-friendly focusable container styled with AEXDeck's slate/blue language.
  * Responds reliably to BOTH Android TV D-Pad (OK/Enter + Long-Press) AND touch / air-mouse taps.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -32,10 +33,11 @@ fun TvFocusCard(
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
     enabled: Boolean = true,
-    shape: Shape = RoundedCornerShape(10.dp),
-    containerColor: Color = Color(0xFF151C2B),
-    focusedContainerColor: Color = Color(0xFF233554),
-    focusedBorderColor: Color = Color(0xFF38BDF8),
+    shape: Shape = RoundedCornerShape(14.dp),
+    containerColor: Color = AexColors.SlateSurface,
+    focusedContainerColor: Color = AexColors.PrimaryContainer,
+    unfocusedBorderColor: Color = AexColors.SlateBorder.copy(alpha = 0.65f),
+    focusedBorderColor: Color = AexColors.AccentSky,
     focusedBorderWidth: Dp = 2.dp,
     focusedScale: Float = 1.03f,
     content: @Composable BoxScope.() -> Unit,
@@ -47,12 +49,10 @@ fun TvFocusCard(
             .scale(if (isFocused && enabled) focusedScale else 1f)
             .clip(shape)
             .background(if (isFocused && enabled) focusedContainerColor else containerColor)
-            .then(
-                if (isFocused && enabled) {
-                    Modifier.border(focusedBorderWidth, focusedBorderColor, shape)
-                } else {
-                    Modifier
-                },
+            .border(
+                width = if (isFocused && enabled) focusedBorderWidth else 1.dp,
+                color = if (isFocused && enabled) focusedBorderColor else unfocusedBorderColor,
+                shape = shape,
             )
             .onFocusChanged { isFocused = it.isFocused }
             .combinedClickable(

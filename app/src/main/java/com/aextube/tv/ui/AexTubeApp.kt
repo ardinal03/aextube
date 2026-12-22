@@ -61,6 +61,10 @@ import com.aextube.tv.ui.player.ActiveOverlay
 import com.aextube.tv.ui.player.PlayerScreen
 import com.aextube.tv.ui.player.PlayerUiState
 import com.aextube.tv.ui.player.PlayerViewModel
+import com.aextube.tv.ui.theme.AexColors
+import com.aextube.tv.ui.theme.UbuntuMonoFontFamily
+import com.aextube.tv.ui.theme.aexAmbientBackdrop
+import com.aextube.tv.ui.theme.aexGlassSurface
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -116,20 +120,30 @@ fun AexTubeApp(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background),
+                    .aexAmbientBackdrop(),
                 contentAlignment = Alignment.Center,
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    AexTubeBrandIcon(size = 56.dp)
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        fontSize = 32.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
+                    AexTubeBrandIcon(size = 58.dp)
+                    Column {
+                        Text(
+                            text = stringResource(R.string.app_name),
+                            fontSize = 32.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.3).sp,
+                            color = AexColors.TextPrimary,
+                        )
+                        Text(
+                            text = "LIVE TV PLAYER",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 1.6.sp,
+                            color = AexColors.AccentSky,
+                        )
+                    }
                 }
             }
         }
@@ -187,38 +201,46 @@ private fun OnboardingScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .aexAmbientBackdrop(),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 48.dp, vertical = 36.dp),
+                .padding(horizontal = 48.dp, vertical = 34.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                AexTubeBrandIcon(size = 54.dp)
+                AexTubeBrandIcon(size = 56.dp)
                 Column {
                     Text(
-                        text = stringResource(R.string.onboarding_title),
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground,
+                        text = "AEX ECOSYSTEM • LIVE TV",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 1.4.sp,
+                        color = AexColors.AccentSky,
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.onboarding_title),
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.3).sp,
+                        color = AexColors.TextPrimary,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = stringResource(R.string.onboarding_subtitle),
-                        fontSize = 16.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 15.sp,
+                        color = AexColors.TextSecondary,
                     )
                 }
             }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(24.dp),
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 ImportOptionCard(
                     modifier = Modifier
@@ -253,13 +275,14 @@ private fun OnboardingScreen(
                 Text(
                     text = uiState.toastMessage
                         ?: "Use D-Pad Left/Right and OK to select an import method",
-                    fontSize = 15.sp,
-                    color = MaterialTheme.colorScheme.primary,
+                    fontSize = 14.sp,
+                    color = AexColors.AccentSky,
                 )
                 Text(
                     text = "AEXTube v${BuildConfig.VERSION_NAME} • Media3 + FFmpeg",
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.secondary,
+                    fontSize = 13.sp,
+                    fontFamily = UbuntuMonoFontFamily,
+                    color = AexColors.TextMuted,
                 )
             }
         }
@@ -326,37 +349,53 @@ private fun ImportOptionCard(
     TvFocusCard(
         onClick = onClick,
         modifier = modifier.height(210.dp),
-        shape = RoundedCornerShape(16.dp),
-        containerColor = MaterialTheme.colorScheme.surface,
-        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-        focusedBorderColor = MaterialTheme.colorScheme.primary,
-        focusedBorderWidth = 3.dp,
-        focusedScale = 1.04f,
+        shape = RoundedCornerShape(20.dp),
+        containerColor = AexColors.SlateSurface.copy(alpha = 0.85f),
+        focusedContainerColor = AexColors.PrimaryContainer,
+        focusedBorderColor = AexColors.AccentSky,
+        focusedBorderWidth = 2.dp,
+        focusedScale = 1.03f,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .aexGlassSurface(
+                    shape = RoundedCornerShape(20.dp),
+                    accentTint = AexColors.AccentBlue,
+                    surfaceAlpha = 0.72f,
+                )
                 .padding(24.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = title,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(44.dp),
-            )
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(AexColors.AccentBlue.copy(alpha = 0.16f))
+                    .border(1.dp, AexColors.AccentSky.copy(alpha = 0.25f), RoundedCornerShape(14.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = title,
+                    tint = AexColors.AccentSky,
+                    modifier = Modifier.size(28.dp),
+                )
+            }
             Column {
                 Text(
                     text = title,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.2).sp,
+                    color = AexColors.TextPrimary,
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = description,
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    color = AexColors.TextSecondary,
                 )
             }
         }

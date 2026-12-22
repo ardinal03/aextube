@@ -44,6 +44,10 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.aextube.tv.data.db.ChannelEntity
 import com.aextube.tv.ui.components.TvFocusCard
+import com.aextube.tv.ui.theme.AexColors
+import com.aextube.tv.ui.theme.UbuntuFontFamily
+import com.aextube.tv.ui.theme.UbuntuMonoFontFamily
+import com.aextube.tv.ui.theme.aexGlassSurface
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -75,7 +79,7 @@ fun SearchOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xD906090F))
+            .background(AexColors.SlateBg.copy(alpha = 0.85f))
             .imePadding()
             .padding(horizontal = 44.dp, vertical = 24.dp),
         contentAlignment = Alignment.Center,
@@ -84,9 +88,11 @@ fun SearchOverlay(
             modifier = Modifier
                 .fillMaxWidth(0.78f)
                 .fillMaxHeight(0.88f)
-                .clip(RoundedCornerShape(18.dp))
-                .background(Color(0xFF151C2B))
-                .border(1.dp, Color(0xFF334155), RoundedCornerShape(18.dp))
+                .aexGlassSurface(
+                    shape = RoundedCornerShape(22.dp),
+                    accentTint = AexColors.AccentBlue,
+                    surfaceAlpha = 0.92f,
+                )
                 .pointerInput(Unit) { detectTapGestures {} }
                 .padding(22.dp),
         ) {
@@ -98,12 +104,12 @@ fun SearchOverlay(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFF0B0F19))
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(AexColors.SlateBg)
                         .border(
                             width = if (isInputFocused) 2.dp else 1.dp,
-                            color = if (isInputFocused) Color(0xFF38BDF8) else Color(0xFF475569),
-                            shape = RoundedCornerShape(10.dp),
+                            color = if (isInputFocused) AexColors.AccentSky else AexColors.SlateBorder,
+                            shape = RoundedCornerShape(12.dp),
                         )
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                 ) {
@@ -111,15 +117,19 @@ fun SearchOverlay(
                         Text(
                             text = "Search channel name or number...",
                             fontSize = 15.sp,
-                            color = Color(0xFF64748B),
+                            color = AexColors.TextMuted,
                         )
                     }
                     BasicTextField(
                         value = query,
                         onValueChange = { query = it },
                         singleLine = true,
-                        textStyle = TextStyle(color = Color(0xFFF1F5F9), fontSize = 16.sp),
-                        cursorBrush = SolidColor(Color(0xFF38BDF8)),
+                        textStyle = TextStyle(
+                            fontFamily = UbuntuFontFamily,
+                            color = AexColors.TextPrimary,
+                            fontSize = 16.sp,
+                        ),
+                        cursorBrush = SolidColor(AexColors.AccentSky),
                         modifier = Modifier
                             .fillMaxWidth()
                             .focusRequester(searchFocus)
@@ -130,14 +140,15 @@ fun SearchOverlay(
                 if (query.isNotEmpty()) {
                     TvFocusCard(
                         onClick = { query = "" },
-                        containerColor = Color(0xFF1E293B),
-                        focusedContainerColor = Color(0xFF334155),
+                        shape = RoundedCornerShape(12.dp),
+                        containerColor = AexColors.SlateSurfaceHigh,
+                        focusedContainerColor = AexColors.AccentBlue,
                     ) {
                         Text(
                             text = "Clear",
                             fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Medium,
+                            color = AexColors.TextPrimary,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
                         )
                     }
@@ -145,14 +156,15 @@ fun SearchOverlay(
 
                 TvFocusCard(
                     onClick = onDismiss,
-                    containerColor = Color(0xFF1E293B),
-                    focusedContainerColor = Color(0xFF475569),
+                    shape = RoundedCornerShape(12.dp),
+                    containerColor = AexColors.SlateSurfaceHigh,
+                    focusedContainerColor = AexColors.SlateBorder,
                 ) {
                     Text(
                         text = "Close",
                         fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Medium,
+                        color = AexColors.TextPrimary,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
                     )
                 }
@@ -160,9 +172,11 @@ fun SearchOverlay(
 
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = if (query.isBlank()) "Showing top ${filtered.size} channels" else "${filtered.size} matches for \"$query\"",
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.secondary,
+                text = if (query.isBlank()) "SHOWING TOP ${filtered.size} CHANNELS" else "${filtered.size} MATCHES FOR \"$query\"",
+                fontSize = 11.sp,
+                fontFamily = UbuntuMonoFontFamily,
+                letterSpacing = 0.6.sp,
+                color = AexColors.TextMuted,
             )
             Spacer(modifier = Modifier.height(10.dp))
 
@@ -174,7 +188,7 @@ fun SearchOverlay(
                     Text(
                         text = "No matching channels found",
                         fontSize = 16.sp,
-                        color = MaterialTheme.colorScheme.secondary,
+                        color = AexColors.TextSecondary,
                     )
                 }
             } else {
@@ -186,8 +200,9 @@ fun SearchOverlay(
                         TvFocusCard(
                             onClick = { onSelectChannel(ch) },
                             modifier = Modifier.fillMaxWidth(),
-                            containerColor = Color(0xFF0E1420),
-                            focusedContainerColor = Color(0xFF233554),
+                            shape = RoundedCornerShape(12.dp),
+                            containerColor = AexColors.SlateSurface,
+                            focusedContainerColor = AexColors.PrimaryContainer,
                             focusedScale = 1.01f,
                         ) {
                             Row(
@@ -198,15 +213,16 @@ fun SearchOverlay(
                             ) {
                                 Text(
                                     text = ch.channelNumber.toString(),
-                                    fontSize = 15.sp,
+                                    fontSize = 14.sp,
+                                    fontFamily = UbuntuMonoFontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = AexColors.AccentSky,
                                     modifier = Modifier.width(48.dp),
                                 )
                                 Text(
                                     text = ch.name,
-                                    fontSize = 16.sp,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontSize = 15.sp,
+                                    color = AexColors.TextPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )

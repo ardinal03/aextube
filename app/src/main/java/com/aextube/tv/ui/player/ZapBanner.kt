@@ -1,6 +1,7 @@
 package com.aextube.tv.ui.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,16 +13,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.FormatListBulleted
+import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
+import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Hd
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Undo
-import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -30,12 +32,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
-import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.aextube.tv.data.db.ChannelEntity
 import com.aextube.tv.data.repository.NowNextPrograms
 import com.aextube.tv.player.StreamMediaInfo
 import com.aextube.tv.ui.components.ChannelLogo
+import com.aextube.tv.ui.theme.AexColors
+import com.aextube.tv.ui.theme.UbuntuMonoFontFamily
+import com.aextube.tv.ui.theme.aexGlassSurface
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -55,23 +59,31 @@ fun ZapBanner(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 36.dp, vertical = 24.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xE00D121D))
-            .padding(horizontal = 20.dp, vertical = 16.dp),
+            .aexGlassSurface(
+                shape = RoundedCornerShape(18.dp),
+                accentTint = AexColors.AccentBlue,
+                surfaceAlpha = 0.86f,
+            )
+            .padding(horizontal = 20.dp, vertical = 15.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.primary)
-                .padding(horizontal = 14.dp, vertical = 8.dp),
+                .clip(RoundedCornerShape(11.dp))
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(AexColors.AccentCyan, AexColors.AccentBlue),
+                    ),
+                )
+                .padding(horizontal = 13.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = channel.channelNumber.toString(),
-                fontSize = 21.sp,
+                fontSize = 20.sp,
+                fontFamily = UbuntuMonoFontFamily,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onPrimary,
+                color = Color.White,
             )
         }
 
@@ -92,7 +104,8 @@ fun ZapBanner(
                 text = channel.name,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
+                letterSpacing = (-0.2).sp,
+                color = AexColors.TextPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -101,7 +114,7 @@ fun ZapBanner(
                     text = "${nowProg.title} (${timeFmt.format(Date(nowProg.startEpochMs))}–${timeFmt.format(Date(nowProg.endEpochMs))})",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = AexColors.AccentSky,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -109,7 +122,7 @@ fun ZapBanner(
                 Text(
                     text = groupName,
                     fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = AexColors.TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -117,13 +130,12 @@ fun ZapBanner(
                 Unit
             }
 
-            // Iconized micro remote legend
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                MicroKeyHint(Icons.Rounded.FormatListBulleted, "OK")
-                MicroKeyHint(Icons.Rounded.Undo, "◀")
+                MicroKeyHint(Icons.AutoMirrored.Rounded.FormatListBulleted, "OK")
+                MicroKeyHint(Icons.AutoMirrored.Rounded.Undo, "◀")
                 MicroKeyHint(Icons.Rounded.Tune, "▶")
             }
         }
@@ -133,7 +145,7 @@ fun ZapBanner(
                 MediaBadge(icon = Icons.Rounded.Hd, text = res)
             }
             mediaInfo.audioInfo?.let { audio ->
-                MediaBadge(icon = Icons.Rounded.VolumeUp, text = audio)
+                MediaBadge(icon = Icons.AutoMirrored.Rounded.VolumeUp, text = audio)
             }
         }
     }
@@ -147,23 +159,25 @@ private fun MediaBadge(
 ) {
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFF1A2234))
-            .padding(horizontal = 9.dp, vertical = 5.dp),
+            .clip(RoundedCornerShape(10.dp))
+            .background(AexColors.SlateBg.copy(alpha = 0.72f))
+            .border(1.dp, AexColors.SlateBorder, RoundedCornerShape(10.dp))
+            .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
+            tint = AexColors.AccentSky,
             modifier = Modifier.size(15.dp),
         )
         Text(
             text = text,
             fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
+            fontFamily = UbuntuMonoFontFamily,
+            fontWeight = FontWeight.Bold,
+            color = AexColors.TextPrimary,
         )
     }
 }
@@ -181,13 +195,14 @@ private fun MicroKeyHint(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = Color(0xFF64748B),
+            tint = AexColors.TextMuted,
             modifier = Modifier.size(13.dp),
         )
         Text(
             text = keyLabel,
             fontSize = 11.sp,
-            color = Color(0xFF64748B),
+            fontFamily = UbuntuMonoFontFamily,
+            color = AexColors.TextMuted,
         )
     }
 }

@@ -43,6 +43,9 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.aextube.tv.ui.components.TvFocusCard
+import com.aextube.tv.ui.theme.AexColors
+import com.aextube.tv.ui.theme.UbuntuMonoFontFamily
+import com.aextube.tv.ui.theme.aexGlassSurface
 import java.io.File
 
 /**
@@ -82,7 +85,7 @@ fun LocalFileBrowserDialog(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xD906090F))
+            .background(AexColors.SlateBg.copy(alpha = 0.86f))
             .padding(horizontal = 48.dp, vertical = 28.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -90,9 +93,11 @@ fun LocalFileBrowserDialog(
             modifier = Modifier
                 .fillMaxWidth(0.82f)
                 .fillMaxHeight(0.88f)
-                .clip(RoundedCornerShape(18.dp))
-                .background(Color(0xFF151C2B))
-                .border(1.dp, Color(0xFF334155), RoundedCornerShape(18.dp))
+                .aexGlassSurface(
+                    shape = RoundedCornerShape(22.dp),
+                    accentTint = AexColors.AccentBlue,
+                    surfaceAlpha = 0.92f,
+                )
                 .padding(22.dp),
         ) {
             Row(
@@ -105,12 +110,14 @@ fun LocalFileBrowserDialog(
                         text = "Select M3U / XMLTV File (USB & Storage)",
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        letterSpacing = (-0.2).sp,
+                        color = AexColors.TextPrimary,
                     )
                     Text(
                         text = currentDir?.absolutePath ?: "Choose Storage / USB Drive",
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.primary,
+                        fontSize = 12.sp,
+                        fontFamily = UbuntuMonoFontFamily,
+                        color = AexColors.AccentSky,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -119,27 +126,29 @@ fun LocalFileBrowserDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     TvFocusCard(
                         onClick = onOpenSystemPicker,
-                        containerColor = Color(0xFF1E293B),
-                        focusedContainerColor = Color(0xFF0369A1),
+                        shape = RoundedCornerShape(11.dp),
+                        containerColor = AexColors.SlateSurfaceHigh,
+                        focusedContainerColor = AexColors.AccentBlue,
                     ) {
                         Text(
                             text = "System Picker",
                             fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Medium,
+                            color = AexColors.TextPrimary,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
                         )
                     }
                     TvFocusCard(
                         onClick = onDismiss,
-                        containerColor = Color(0xFF1E293B),
-                        focusedContainerColor = Color(0xFF475569),
+                        shape = RoundedCornerShape(11.dp),
+                        containerColor = AexColors.SlateSurfaceHigh,
+                        focusedContainerColor = AexColors.SlateBorder,
                     ) {
                         Text(
                             text = "Close",
                             fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Medium,
+                            color = AexColors.TextPrimary,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
                         )
                     }
@@ -166,8 +175,9 @@ fun LocalFileBrowserDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .focusRequester(firstItemFocus),
-                            containerColor = Color(0xFF1E293B),
-                            focusedContainerColor = Color(0xFF254B7A),
+                            shape = RoundedCornerShape(12.dp),
+                            containerColor = AexColors.SlateSurfaceHigh,
+                            focusedContainerColor = AexColors.PrimaryContainer,
                             focusedScale = 1.01f,
                         ) {
                             Row(
@@ -178,14 +188,14 @@ fun LocalFileBrowserDialog(
                                 Icon(
                                     imageVector = Icons.Rounded.ArrowUpward,
                                     contentDescription = "Parent folder",
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    tint = AexColors.AccentSky,
                                     modifier = Modifier.size(18.dp),
                                 )
                                 Text(
                                     text = "Parent folder",
                                     fontSize = 15.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Medium,
+                                    color = AexColors.AccentSky,
                                 )
                             }
                         }
@@ -215,8 +225,9 @@ fun LocalFileBrowserDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .then(if (isFirst) Modifier.focusRequester(firstItemFocus) else Modifier),
-                            containerColor = Color(0xFF0E1420),
-                            focusedContainerColor = Color(0xFF233554),
+                            shape = RoundedCornerShape(12.dp),
+                            containerColor = AexColors.SlateSurface,
+                            focusedContainerColor = AexColors.PrimaryContainer,
                             focusedScale = 1.01f,
                         ) {
                             Row(
@@ -228,7 +239,7 @@ fun LocalFileBrowserDialog(
                                 Icon(
                                     imageVector = if (file.isDirectory) Icons.Rounded.Folder else Icons.Rounded.Description,
                                     contentDescription = null,
-                                    tint = if (file.isDirectory) Color(0xFF38BDF8) else Color(0xFFCBD5E1),
+                                    tint = if (file.isDirectory) AexColors.AccentSky else AexColors.TextSecondary,
                                     modifier = Modifier.size(20.dp),
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))

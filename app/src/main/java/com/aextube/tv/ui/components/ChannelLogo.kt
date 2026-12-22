@@ -1,6 +1,7 @@
 package com.aextube.tv.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -25,17 +26,18 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.aextube.tv.ui.theme.AexColors
 import kotlin.math.abs
 
 private val MONOGRAM_PALETTE = listOf(
-    Color(0xFF0C4A6E),
-    Color(0xFF1E3A8A),
-    Color(0xFF312E81),
-    Color(0xFF134E4A),
-    Color(0xFF14532D),
-    Color(0xFF7C2D12),
-    Color(0xFF701A75),
-    Color(0xFF4C1D95),
+    Color(0xFF172742),
+    Color(0xFF1E3A5F),
+    Color(0xFF23325A),
+    Color(0xFF133A42),
+    Color(0xFF143E32),
+    Color(0xFF3E243B),
+    Color(0xFF2E234E),
+    Color(0xFF3C2B1E),
 )
 
 /**
@@ -62,16 +64,17 @@ fun ChannelLogo(
     Box(
         modifier = modifier
             .size(size)
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (imageLoaded) Color(0xFFE2E8F0) else bgColor),
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (imageLoaded) Color(0xFFE8EEF7) else bgColor)
+            .border(1.dp, AexColors.SlateBorder, RoundedCornerShape(10.dp)),
         contentAlignment = Alignment.Center,
     ) {
         if (!imageLoaded) {
             Text(
                 text = initials,
-                fontSize = if (size >= 44.dp) 16.sp else 13.sp,
+                fontSize = if (size >= 44.dp) 15.sp else 12.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFFF1F5F9),
+                color = AexColors.TextPrimary,
             )
         }
 

@@ -162,20 +162,20 @@ class LanUploadServer(
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>AEXTube — LAN Upload</title>
 <style>
-  body{font-family:system-ui,-apple-system,sans-serif;background:#0b0e14;color:#f1f5f9;margin:0;padding:18px}
+  body{font-family:Ubuntu,system-ui,-apple-system,sans-serif;background:#0d1017;color:#f3f5f9;margin:0;padding:18px}
   .wrap{max-width:480px;margin:0 auto}
-  h1{font-size:22px;color:#38bdf8;margin:0 0 6px}
-  p.sub{color:#94a3b8;font-size:14px;margin:0 0 18px}
-  .card{background:#151c2b;border:1px solid #263348;border-radius:14px;padding:16px;margin-bottom:14px}
-  h2{font-size:16px;margin:0 0 10px;color:#e2e8f0}
-  label{display:block;font-size:13px;color:#94a3b8;margin:8px 0 4px}
-  input,select,button{width:100%;box-sizing:border-box;border-radius:10px;font-size:15px;padding:11px 12px}
-  input,select{background:#0b0f19;border:1px solid #334155;color:#f8fafc;margin-bottom:8px}
-  button{background:#0284c7;border:none;color:#fff;font-weight:600;cursor:pointer;margin-top:4px}
+  h1{font-size:22px;color:#82b6ff;margin:0 0 6px;letter-spacing:-0.02em}
+  p.sub{color:#9aa5b8;font-size:14px;margin:0 0 18px}
+  .card{background:linear-gradient(145deg,#1d2433,#151a24);border:1px solid #283142;border-radius:16px;padding:16px;margin-bottom:14px}
+  h2{font-size:16px;margin:0 0 10px;color:#f3f5f9}
+  label{display:block;font-size:13px;color:#9aa5b8;margin:8px 0 4px}
+  input,select,button{width:100%;box-sizing:border-box;border-radius:12px;font-size:15px;padding:11px 12px}
+  input,select{background:#0d1017;border:1px solid #283142;color:#f3f5f9;margin-bottom:8px}
+  button{background:linear-gradient(135deg,#38bdf8,#4f8cff);border:none;color:#ffffff;font-weight:600;cursor:pointer;margin-top:4px}
   button:disabled{opacity:.5}
-  .status{margin-top:12px;padding:12px;border-radius:10px;font-size:14px;display:none}
-  .ok{background:#064e3b;color:#a7f3d0;display:block}
-  .err{background:#7f1d1d;color:#fecaca;display:block}
+  .status{margin-top:12px;padding:12px;border-radius:12px;font-size:14px;display:none}
+  .ok{background:rgba(16,185,129,0.16);border:1px solid rgba(16,185,129,0.35);color:#a7f3d0;display:block}
+  .err{background:#3b1519;border:1px solid rgba(239,68,68,0.4);color:#fca5a5;display:block}
 </style>
 </head>
 <body>

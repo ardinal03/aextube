@@ -1,6 +1,6 @@
 <resources>
     <style name="Theme.AEXTube" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#0B0E14</item>
-        <item name="android:colorBackground">#0B0E14</item>
+        <item name="android:windowBackground">#0D1017</item>
+        <item name="android:colorBackground">#0D1017</item>
     </style>
 </resources>

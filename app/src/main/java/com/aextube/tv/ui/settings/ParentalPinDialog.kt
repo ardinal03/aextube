@@ -39,6 +39,9 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.aextube.tv.ui.components.TvFocusCard
+import com.aextube.tv.ui.theme.AexColors
+import com.aextube.tv.ui.theme.UbuntuMonoFontFamily
+import com.aextube.tv.ui.theme.aexGlassSurface
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -69,7 +72,7 @@ fun ParentalPinDialog(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xD906090F))
+            .background(AexColors.SlateBg.copy(alpha = 0.85f))
             .onPreviewKeyEvent { ev ->
                 if (ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 val code = ev.nativeKeyEvent.keyCode
@@ -94,9 +97,11 @@ fun ParentalPinDialog(
         Column(
             modifier = Modifier
                 .width(340.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(Color(0xFF151C2B))
-                .border(1.dp, Color(0xFF334155), RoundedCornerShape(18.dp))
+                .aexGlassSurface(
+                    shape = RoundedCornerShape(22.dp),
+                    accentTint = AexColors.AccentBlue,
+                    surfaceAlpha = 0.92f,
+                )
                 .pointerInput(Unit) { detectTapGestures {} }
                 .padding(22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -105,13 +110,14 @@ fun ParentalPinDialog(
                 text = title,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
+                letterSpacing = (-0.2).sp,
+                color = AexColors.TextPrimary,
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = subtitle,
                 fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = AexColors.TextSecondary,
             )
 
             Spacer(modifier = Modifier.height(14.dp))
@@ -122,20 +128,20 @@ fun ParentalPinDialog(
                     val filled = idx < digits.length
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFF0B0F19))
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(AexColors.SlateBg)
                             .border(
                                 width = 2.dp,
-                                color = if (filled) MaterialTheme.colorScheme.primary else Color(0xFF334155),
-                                shape = RoundedCornerShape(10.dp),
+                                color = if (filled) AexColors.AccentSky else AexColors.SlateBorder,
+                                shape = RoundedCornerShape(12.dp),
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = if (filled) "●" else "",
                             fontSize = 18.sp,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = AexColors.AccentSky,
                         )
                     }
                 }
@@ -146,7 +152,7 @@ fun ParentalPinDialog(
                 Text(
                     text = errorMessage,
                     fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.error,
+                    color = AexColors.OnErrorContainer,
                 )
             }
 
@@ -181,8 +187,9 @@ fun ParentalPinDialog(
                                         if (rIdx == 0 && cIdx == 0) Modifier.focusRequester(firstKeyFocus)
                                         else Modifier,
                                     ),
-                                containerColor = Color(0xFF1E293B),
-                                focusedContainerColor = Color(0xFF0284C7),
+                                shape = RoundedCornerShape(12.dp),
+                                containerColor = AexColors.SlateSurfaceHigh,
+                                focusedContainerColor = AexColors.AccentBlue,
                                 focusedScale = 1.04f,
                             ) {
                                 Box(
@@ -192,8 +199,9 @@ fun ParentalPinDialog(
                                     Text(
                                         text = label,
                                         fontSize = if (label.length == 1) 17.sp else 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurface,
+                                        fontFamily = if (label.length == 1) UbuntuMonoFontFamily else null,
+                                        fontWeight = FontWeight.Bold,
+                                        color = AexColors.TextPrimary,
                                     )
                                 }
                             }

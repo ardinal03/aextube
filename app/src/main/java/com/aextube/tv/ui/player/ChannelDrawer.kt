@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.History
@@ -53,6 +54,9 @@ import com.aextube.tv.data.db.ChannelEntity
 import com.aextube.tv.data.db.ChannelGroupEntity
 import com.aextube.tv.ui.components.ChannelLogo
 import com.aextube.tv.ui.components.TvFocusCard
+import com.aextube.tv.ui.theme.AexColors
+import com.aextube.tv.ui.theme.UbuntuMonoFontFamily
+import com.aextube.tv.ui.theme.aexGlassSurface
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -104,9 +108,13 @@ fun ChannelDrawer(
         modifier = modifier
             .fillMaxHeight()
             .width(580.dp)
-            .background(Color(0xEE0B0F19))
+            .aexGlassSurface(
+                shape = RoundedCornerShape(topEnd = 22.dp, bottomEnd = 22.dp),
+                accentTint = AexColors.AccentBlue,
+                surfaceAlpha = 0.90f,
+            )
             .pointerInput(Unit) { detectTapGestures {} }
-            .padding(start = 28.dp, top = 24.dp, bottom = 24.dp, end = 20.dp),
+            .padding(start = 26.dp, top = 24.dp, bottom = 24.dp, end = 20.dp),
     ) {
         // Left Column: Quick Icon Actions + Groups
         Column(
@@ -118,7 +126,8 @@ fun ChannelDrawer(
                 text = playlistName,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
+                letterSpacing = (-0.2).sp,
+                color = AexColors.AccentSky,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -163,8 +172,8 @@ fun ChannelDrawer(
                                 if (key == DrawerGroupKey.All) Modifier.focusRequester(firstGroupFocus)
                                 else Modifier,
                             ),
-                        containerColor = if (isSelected) Color(0xFF1E3A5F) else Color(0xFF141B29),
-                        focusedContainerColor = Color(0xFF254B7A),
+                        containerColor = if (isSelected) AexColors.PrimaryContainer else AexColors.SlateSurface,
+                        focusedContainerColor = AexColors.AccentBlue,
                         focusedScale = 1.02f,
                     ) {
                         Row(
@@ -178,9 +187,9 @@ fun ChannelDrawer(
                                 imageVector = icon,
                                 contentDescription = null,
                                 tint = when {
-                                    key == DrawerGroupKey.Favorites -> Color(0xFFFBBF24)
-                                    isSelected -> Color(0xFF38BDF8)
-                                    else -> Color(0xFF94A3B8)
+                                    key == DrawerGroupKey.Favorites -> AexColors.Amber
+                                    isSelected -> AexColors.AccentSky
+                                    else -> AexColors.TextSecondary
                                 },
                                 modifier = Modifier.size(18.dp),
                             )
@@ -188,7 +197,7 @@ fun ChannelDrawer(
                                 text = label,
                                 fontSize = 14.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface,
+                                color = AexColors.TextPrimary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -207,9 +216,11 @@ fun ChannelDrawer(
                 .fillMaxHeight(),
         ) {
             Text(
-                text = "${channels.size} channels  •  Hold OK for options",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.secondary,
+                text = "${channels.size} CHANNELS • HOLD OK FOR OPTIONS",
+                fontSize = 11.sp,
+                fontFamily = UbuntuMonoFontFamily,
+                letterSpacing = 0.6.sp,
+                color = AexColors.TextMuted,
             )
             Spacer(modifier = Modifier.height(10.dp))
 
@@ -252,8 +263,8 @@ fun ChannelDrawer(
                                         false
                                     }
                                 },
-                            containerColor = if (isPlaying) Color(0xFF16324F) else Color(0xFF151C2B),
-                            focusedContainerColor = Color(0xFF233554),
+                            containerColor = if (isPlaying) AexColors.PrimaryContainer else AexColors.SlateSurface,
+                            focusedContainerColor = AexColors.SlateSurfaceHigh,
                             focusedScale = 1.02f,
                         ) {
                             Row(
@@ -265,8 +276,9 @@ fun ChannelDrawer(
                                 Text(
                                     text = channel.channelNumber.toString(),
                                     fontSize = 13.sp,
+                                    fontFamily = UbuntuMonoFontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                                    color = if (isPlaying) AexColors.AccentSky else AexColors.TextSecondary,
                                     modifier = Modifier.width(38.dp),
                                 )
 
@@ -281,7 +293,7 @@ fun ChannelDrawer(
                                     text = channel.name,
                                     fontSize = 15.sp,
                                     fontWeight = if (isPlaying) FontWeight.Bold else FontWeight.Normal,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = AexColors.TextPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f),
@@ -295,7 +307,7 @@ fun ChannelDrawer(
                                         Icon(
                                             imageVector = Icons.Rounded.Star,
                                             contentDescription = "Favorite",
-                                            tint = Color(0xFFFBBF24),
+                                            tint = AexColors.Amber,
                                             modifier = Modifier.size(16.dp),
                                         )
                                     }
@@ -303,7 +315,7 @@ fun ChannelDrawer(
                                         Icon(
                                             imageVector = Icons.Rounded.Lock,
                                             contentDescription = "Locked",
-                                            tint = Color(0xFFF87171),
+                                            tint = AexColors.RoseError,
                                             modifier = Modifier.size(15.dp),
                                         )
                                     }
@@ -311,7 +323,7 @@ fun ChannelDrawer(
                                         Icon(
                                             imageVector = Icons.Rounded.PlayArrow,
                                             contentDescription = "Playing",
-                                            tint = Color(0xFF38BDF8),
+                                            tint = AexColors.AccentSky,
                                             modifier = Modifier.size(18.dp),
                                         )
                                     }
@@ -336,8 +348,9 @@ private fun DrawerQuickIconBtn(
     TvFocusCard(
         onClick = onClick,
         modifier = modifier,
-        containerColor = Color(0xFF1A2234),
-        focusedContainerColor = Color(0xFF0284C7),
+        shape = RoundedCornerShape(12.dp),
+        containerColor = AexColors.SlateSurfaceHigh,
+        focusedContainerColor = AexColors.AccentBlue,
         focusedScale = 1.03f,
     ) {
         Row(
@@ -350,14 +363,14 @@ private fun DrawerQuickIconBtn(
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = Color(0xFF38BDF8),
+                tint = AexColors.AccentSky,
                 modifier = Modifier.size(16.dp),
             )
             Text(
                 text = label,
                 fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Medium,
+                color = AexColors.TextPrimary,
             )
         }
     }

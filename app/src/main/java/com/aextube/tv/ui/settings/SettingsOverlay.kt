@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -30,7 +31,6 @@ import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material.icons.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Restore
@@ -68,9 +68,12 @@ import com.aextube.tv.player.AspectRatioMode
 import com.aextube.tv.player.BufferProfile
 import com.aextube.tv.ui.components.TvFocusCard
 import com.aextube.tv.ui.player.displayName
+import com.aextube.tv.ui.theme.AexColors
+import com.aextube.tv.ui.theme.UbuntuMonoFontFamily
+import com.aextube.tv.ui.theme.aexGlassSurface
 
 private enum class SettingsTab(val label: String, val icon: ImageVector) {
-    PLAYLISTS("Playlists", Icons.Rounded.PlaylistPlay),
+    PLAYLISTS("Playlists", Icons.AutoMirrored.Rounded.PlaylistPlay),
     GROUPS_HIDDEN("Groups & Hidden", Icons.Rounded.VisibilityOff),
     PLAYBACK_STB("Playback & STB", Icons.Rounded.Tv),
     PARENTAL("Parental PIN", Icons.Rounded.Lock),
@@ -123,16 +126,18 @@ fun SettingsOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xE806090F))
+            .background(AexColors.SlateBg.copy(alpha = 0.88f))
             .padding(horizontal = 36.dp, vertical = 24.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(18.dp))
-                .background(Color(0xFF121826))
-                .border(1.dp, Color(0xFF263348), RoundedCornerShape(18.dp))
+                .aexGlassSurface(
+                    shape = RoundedCornerShape(22.dp),
+                    accentTint = AexColors.AccentBlue,
+                    surfaceAlpha = 0.92f,
+                )
                 .pointerInput(Unit) { detectTapGestures {} }
                 .padding(22.dp),
             horizontalArrangement = Arrangement.spacedBy(20.dp),
@@ -140,7 +145,7 @@ fun SettingsOverlay(
             // Left Sidebar
             Column(
                 modifier = Modifier
-                    .width(210.dp)
+                    .width(214.dp)
                     .fillMaxHeight(),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -149,7 +154,8 @@ fun SettingsOverlay(
                         text = "Settings",
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
+                        letterSpacing = (-0.2).sp,
+                        color = AexColors.AccentSky,
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     SettingsTab.entries.forEachIndexed { idx, tab ->
@@ -159,8 +165,9 @@ fun SettingsOverlay(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .then(if (idx == 0) Modifier.focusRequester(firstTabFocus) else Modifier),
-                            containerColor = if (selected) Color(0xFF1E3A5F) else Color(0xFF161E2E),
-                            focusedContainerColor = Color(0xFF254B7A),
+                            shape = RoundedCornerShape(12.dp),
+                            containerColor = if (selected) AexColors.PrimaryContainer else AexColors.SlateSurface,
+                            focusedContainerColor = AexColors.AccentBlue,
                             focusedScale = 1.02f,
                         ) {
                             Row(
@@ -171,14 +178,14 @@ fun SettingsOverlay(
                                 Icon(
                                     imageVector = tab.icon,
                                     contentDescription = null,
-                                    tint = if (selected) Color(0xFF38BDF8) else Color(0xFF94A3B8),
+                                    tint = if (selected) AexColors.AccentSky else AexColors.TextSecondary,
                                     modifier = Modifier.size(18.dp),
                                 )
                                 Text(
                                     text = tab.label,
                                     fontSize = 14.sp,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = AexColors.TextPrimary,
                                 )
                             }
                         }
@@ -189,8 +196,9 @@ fun SettingsOverlay(
                     TvFocusCard(
                         onClick = onDismiss,
                         modifier = Modifier.fillMaxWidth(),
-                        containerColor = Color(0xFF1E293B),
-                        focusedContainerColor = Color(0xFF475569),
+                        shape = RoundedCornerShape(12.dp),
+                        containerColor = AexColors.SlateSurfaceHigh,
+                        focusedContainerColor = AexColors.SlateBorder,
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -200,21 +208,22 @@ fun SettingsOverlay(
                             Icon(
                                 imageVector = Icons.Rounded.Close,
                                 contentDescription = null,
-                                tint = Color(0xFFE2E8F0),
+                                tint = AexColors.TextPrimary,
                                 modifier = Modifier.size(16.dp),
                             )
                             Text(
                                 text = "Close",
                                 fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.Medium,
+                                color = AexColors.TextPrimary,
                             )
                         }
                     }
                     Text(
                         text = "AEXTube v${BuildConfig.VERSION_NAME}",
                         fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.secondary,
+                        fontFamily = UbuntuMonoFontFamily,
+                        color = AexColors.TextMuted,
                     )
                 }
             }
@@ -260,8 +269,9 @@ fun SettingsOverlay(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (isActive) Color(0xFF16324F) else Color(0xFF172033))
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (isActive) AexColors.PrimaryContainer else AexColors.SlateSurfaceHigh)
+                                    .border(1.dp, if (isActive) AexColors.AccentBlue.copy(alpha = 0.5f) else AexColors.SlateBorder, RoundedCornerShape(12.dp))
                                     .padding(horizontal = 14.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -269,16 +279,17 @@ fun SettingsOverlay(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = if (isActive) "${pl.name}  (Active)" else pl.name,
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurface,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = AexColors.TextPrimary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
                                         text = "${pl.sourceType} • ${pl.sourceUri}",
                                         fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.secondary,
+                                        fontFamily = UbuntuMonoFontFamily,
+                                        color = AexColors.TextSecondary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -311,8 +322,9 @@ fun SettingsOverlay(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(Color(0xFF172033))
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(AexColors.SlateSurfaceHigh)
+                                    .border(1.dp, AexColors.SlateBorder, RoundedCornerShape(12.dp))
                                     .padding(horizontal = 14.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -321,7 +333,7 @@ fun SettingsOverlay(
                                     text = grp.name,
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Medium,
-                                    color = if (grp.isHidden) Color(0xFF64748B) else MaterialTheme.colorScheme.onSurface,
+                                    color = if (grp.isHidden) AexColors.TextMuted else AexColors.TextPrimary,
                                     modifier = Modifier.weight(1f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -366,15 +378,16 @@ fun SettingsOverlay(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(Color(0xFF172033))
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(AexColors.SlateSurfaceHigh)
+                                        .border(1.dp, AexColors.SlateBorder, RoundedCornerShape(12.dp))
                                         .padding(horizontal = 14.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
                                         text = "${ch.channelNumber}. ${ch.name}",
                                         fontSize = 14.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = AexColors.TextSecondary,
                                         modifier = Modifier.weight(1f),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -487,10 +500,11 @@ fun SettingsOverlay(
 @Composable
 private fun SectionTitle(text: String) {
     Text(
-        text = text,
-        fontSize = 16.sp,
+        text = text.uppercase(),
+        fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.primary,
+        letterSpacing = 1.1.sp,
+        color = AexColors.AccentSky,
     )
 }
 
@@ -505,8 +519,9 @@ private fun SettingRowCard(
     TvFocusCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        containerColor = Color(0xFF172033),
-        focusedContainerColor = Color(0xFF233554),
+        shape = RoundedCornerShape(14.dp),
+        containerColor = AexColors.SlateSurfaceHigh,
+        focusedContainerColor = AexColors.PrimaryContainer,
         focusedScale = 1.01f,
     ) {
         Row(
@@ -520,23 +535,25 @@ private fun SettingRowCard(
                 Text(
                     text = title,
                     fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold,
+                    color = AexColors.TextPrimary,
                 )
                 Text(
                     text = subtitle,
                     fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.secondary,
+                    color = AexColors.TextSecondary,
                 )
             }
             Text(
                 text = valueText,
-                fontSize = 14.sp,
+                fontSize = 13.sp,
+                fontFamily = UbuntuMonoFontFamily,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
+                color = AexColors.AccentSky,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xFF0B0F19))
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(AexColors.SlateBg)
+                    .border(1.dp, AexColors.SlateBorder, RoundedCornerShape(10.dp))
                     .padding(horizontal = 12.dp, vertical = 6.dp),
             )
         }
@@ -553,8 +570,9 @@ private fun SmallSettingButton(
 ) {
     TvFocusCard(
         onClick = onClick,
-        containerColor = if (destructive) Color(0xFF7F1D1D) else Color(0xFF1E293B),
-        focusedContainerColor = if (destructive) Color(0xFFDC2626) else Color(0xFF0284C7),
+        shape = RoundedCornerShape(11.dp),
+        containerColor = if (destructive) AexColors.ErrorContainer else AexColors.SlateSurfaceHigh,
+        focusedContainerColor = if (destructive) AexColors.RoseError else AexColors.AccentBlue,
         focusedScale = 1.03f,
     ) {
         Row(
@@ -566,15 +584,15 @@ private fun SmallSettingButton(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = Color(0xFFE2E8F0),
+                    tint = if (destructive) AexColors.OnErrorContainer else AexColors.AccentSky,
                     modifier = Modifier.size(16.dp),
                 )
             }
             Text(
                 text = label,
                 fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Medium,
+                color = AexColors.TextPrimary,
             )
         }
     }

@@ -42,6 +42,9 @@ import com.aextube.tv.data.lan.LanUploadServer
 import com.aextube.tv.data.lan.NetworkUtils
 import com.aextube.tv.data.lan.QrCodeGenerator
 import com.aextube.tv.ui.components.TvFocusCard
+import com.aextube.tv.ui.theme.AexColors
+import com.aextube.tv.ui.theme.UbuntuMonoFontFamily
+import com.aextube.tv.ui.theme.aexGlassSurface
 import kotlinx.coroutines.delay
 import java.io.InputStream
 import kotlin.random.Random
@@ -150,16 +153,18 @@ fun LanUploadOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xE006090F))
+            .background(AexColors.SlateBg.copy(alpha = 0.88f))
             .padding(horizontal = 44.dp, vertical = 28.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(Color(0xFF151C2B))
-                .border(1.dp, Color(0xFF334155), RoundedCornerShape(20.dp))
+                .aexGlassSurface(
+                    shape = RoundedCornerShape(22.dp),
+                    accentTint = AexColors.AccentBlue,
+                    surfaceAlpha = 0.92f,
+                )
                 .padding(28.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(28.dp),
@@ -210,12 +215,14 @@ fun LanUploadOverlay(
                 serverUrl?.let { url ->
                     Text(
                         text = url,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
+                        fontSize = 13.sp,
+                        fontFamily = UbuntuMonoFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        color = AexColors.AccentSky,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFF0B0F19))
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(AexColors.SlateBg)
+                            .border(1.dp, AexColors.SlateBorder, RoundedCornerShape(10.dp))
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                     )
                 }
@@ -223,7 +230,7 @@ fun LanUploadOverlay(
                 Text(
                     text = statusText,
                     fontSize = 14.sp,
-                    color = Color(0xFF93C5FD),
+                    color = AexColors.AccentSky,
                 )
 
                 Spacer(modifier = Modifier.height(6.dp))
@@ -231,28 +238,30 @@ fun LanUploadOverlay(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     TvFocusCard(
                         onClick = { restartSeed++ },
-                        containerColor = Color(0xFF1E293B),
-                        focusedContainerColor = Color(0xFF0369A1),
+                        shape = RoundedCornerShape(12.dp),
+                        containerColor = AexColors.SlateSurfaceHigh,
+                        focusedContainerColor = AexColors.AccentBlue,
                     ) {
                         Text(
                             text = "Restart Server",
                             fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Medium,
+                            color = AexColors.TextPrimary,
                             modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
                         )
                     }
                     TvFocusCard(
                         onClick = onDismiss,
                         modifier = Modifier.focusRequester(closeFocus),
-                        containerColor = Color(0xFF0284C7),
-                        focusedContainerColor = Color(0xFF38BDF8),
+                        shape = RoundedCornerShape(12.dp),
+                        containerColor = AexColors.AccentBlue,
+                        focusedContainerColor = AexColors.AccentSky,
                     ) {
                         Text(
                             text = "Close",
                             fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF04101B),
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
                             modifier = Modifier.padding(horizontal = 22.dp, vertical = 10.dp),
                         )
                     }
