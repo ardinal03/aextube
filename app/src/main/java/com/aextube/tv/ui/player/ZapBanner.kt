@@ -37,8 +37,8 @@ fun ZapBanner(
     channel: ChannelEntity,
     groupName: String?,
     mediaInfo: StreamMediaInfo,
-    nowNext: NowNextPrograms = NowNextPrograms(),
     modifier: Modifier = Modifier,
+    nowNext: NowNextPrograms = NowNextPrograms(),
 ) {
     val timeFmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
 

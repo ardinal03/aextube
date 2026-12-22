@@ -26,6 +26,7 @@ nanohttpd = "2.3.1"
 zxing = "3.4.1"
 
 junit = "4.13.2"
+kxml2 = "2.3.0"
 androidxJunit = "1.2.1"
 espressoCore = "3.6.1"
 
@@ -83,6 +84,7 @@ zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" 
 
 # Testing
 junit = { group = "junit", name = "junit", version.ref = "junit" }
+kxml2 = { group = "net.sf.kxml", name = "kxml2", version.ref = "kxml2" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxJunit" }
 androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
 

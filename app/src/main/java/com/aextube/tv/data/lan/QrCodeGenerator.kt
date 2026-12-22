@@ -2,6 +2,7 @@ package com.aextube.tv.data.lan
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import androidx.core.graphics.createBitmap
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -21,7 +22,7 @@ object QrCodeGenerator {
                 pixels[rowOffset + x] = if (matrix.get(x, y)) Color.BLACK else Color.WHITE
             }
         }
-        return Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.RGB_565).apply {
+        return createBitmap(sizePx, sizePx, Bitmap.Config.RGB_565).apply {
             setPixels(pixels, 0, sizePx, 0, 0, sizePx, sizePx)
         }
     }

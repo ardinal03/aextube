@@ -1,6 +1,5 @@
 <resources>
     <string name="app_name">AEXTube</string>
-    <string name="app_tagline">Standalone Android TV IPTV Player</string>
     <string name="onboarding_title">Welcome to AEXTube</string>
     <string name="onboarding_subtitle">API-free, local-only Live TV player for Android TV &amp; STB. Choose how to add your M3U playlist:</string>
     <string name="import_lan_qr">Scan QR Code (LAN)</string>

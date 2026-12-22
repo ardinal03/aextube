@@ -202,6 +202,7 @@ class PlayerViewModel @Inject constructor(
 
         observePlayerController()
         observePlaylistsAndChannels()
+        viewModelScope.launch { epgRepository.pruneExpiredOnStartup() }
     }
 
     private fun observePlayerController() {

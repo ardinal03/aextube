@@ -7,6 +7,7 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
+import java.security.MessageDigest
 
 data class LanActionResult(
     val success: Boolean,
@@ -41,7 +42,7 @@ class LanUploadServer(
         }
 
         val uri = session.uri.orEmpty()
-        return when {
+        val response = when {
             session.method == Method.GET && (uri == "/" || uri.isEmpty()) -> {
                 newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", buildUploadHtml(sessionToken))
             }
@@ -50,12 +51,26 @@ class LanUploadServer(
             session.method == Method.POST && uri == "/upload/epg" -> handleFileUpload(session, isEpg = true)
             else -> jsonResponse(Response.Status.NOT_FOUND, false, "Endpoint not found")
         }
+        return response.apply {
+            addHeader("X-Content-Type-Options", "nosniff")
+            addHeader("X-Frame-Options", "DENY")
+            addHeader("Cache-Control", "no-store")
+        }
     }
 
     internal fun isAuthorized(session: IHTTPSession): Boolean {
         val queryToken = session.parameters["token"]?.firstOrNull()
         val headerToken = session.headers["x-aextube-token"]
-        return queryToken == sessionToken || headerToken == sessionToken
+        return constantTimeMatch(queryToken, sessionToken) ||
+            constantTimeMatch(headerToken, sessionToken)
+    }
+
+    private fun constantTimeMatch(candidate: String?, expected: String): Boolean {
+        if (candidate.isNullOrEmpty()) return false
+        return MessageDigest.isEqual(
+            candidate.toByteArray(Charsets.UTF_8),
+            expected.toByteArray(Charsets.UTF_8),
+        )
     }
 
     private fun handleImportUrl(session: IHTTPSession): Response {
@@ -70,6 +85,11 @@ class LanUploadServer(
 
             if (url.isBlank()) {
                 return jsonResponse(Response.Status.BAD_REQUEST, false, "URL cannot be empty")
+            }
+            if (!url.startsWith("http://", ignoreCase = true) &&
+                !url.startsWith("https://", ignoreCase = true)
+            ) {
+                return jsonResponse(Response.Status.BAD_REQUEST, false, "Only http:// and https:// URLs are allowed")
             }
 
             val result = runBlocking(Dispatchers.IO) { onImportUrl(type, name, url) }
@@ -88,31 +108,35 @@ class LanUploadServer(
                 ?: return jsonResponse(Response.Status.BAD_REQUEST, false, "Missing 'file' upload field")
 
             val tempFile = File(tempPath)
-            if (!tempFile.exists() || tempFile.length() == 0L) {
-                return jsonResponse(Response.Status.BAD_REQUEST, false, "Uploaded file is empty")
-            }
-
-            val maxBytes = if (isEpg) MAX_EPG_BYTES else MAX_M3U_BYTES
-            if (tempFile.length() > maxBytes) {
-                return jsonResponse(
-                    Response.Status.BAD_REQUEST,
-                    false,
-                    "File exceeds max size limit (${maxBytes / (1024 * 1024)} MB)",
-                )
-            }
-
-            val originalName = session.parameters["name"]?.firstOrNull()?.trim()
-                ?.takeIf { it.isNotBlank() }
-                ?: session.parameters["file"]?.firstOrNull()?.substringAfterLast('/')
-                ?: "Uploaded Playlist"
-
-            val result = runBlocking(Dispatchers.IO) {
-                FileInputStream(tempFile).use { stream ->
-                    if (isEpg) onUploadEpg(stream) else onUploadM3u(originalName, stream)
+            try {
+                if (!tempFile.exists() || tempFile.length() == 0L) {
+                    return jsonResponse(Response.Status.BAD_REQUEST, false, "Uploaded file is empty")
                 }
+
+                val maxBytes = if (isEpg) MAX_EPG_BYTES else MAX_M3U_BYTES
+                if (tempFile.length() > maxBytes) {
+                    return jsonResponse(
+                        Response.Status.BAD_REQUEST,
+                        false,
+                        "File exceeds max size limit (${maxBytes / (1024 * 1024)} MB)",
+                    )
+                }
+
+                val originalName = session.parameters["name"]?.firstOrNull()?.trim()
+                    ?.takeIf { it.isNotBlank() }
+                    ?: session.parameters["file"]?.firstOrNull()?.substringAfterLast('/')
+                    ?: "Uploaded Playlist"
+
+                val result = runBlocking(Dispatchers.IO) {
+                    FileInputStream(tempFile).use { stream ->
+                        if (isEpg) onUploadEpg(stream) else onUploadM3u(originalName, stream)
+                    }
+                }
+                val status = if (result.success) Response.Status.OK else Response.Status.BAD_REQUEST
+                jsonResponse(status, result.success, result.message)
+            } finally {
+                runCatching { tempFile.delete() }
             }
-            val status = if (result.success) Response.Status.OK else Response.Status.BAD_REQUEST
-            jsonResponse(status, result.success, result.message)
         } catch (e: Exception) {
             jsonResponse(Response.Status.INTERNAL_ERROR, false, "Upload failed: ${e.message}")
         }

@@ -1,7 +1,7 @@
 package com.aextube.tv.player
 
-import android.net.Uri
 import androidx.annotation.OptIn
+import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
@@ -60,7 +60,7 @@ class MediaSourceBuilder @Inject constructor(
             .build()
 
         val mediaItem = MediaItem.Builder()
-            .setUri(Uri.parse(channel.streamUrl))
+            .setUri(channel.streamUrl.toUri())
             .setMediaId(channel.id.toString())
             .setLiveConfiguration(liveConfiguration)
             .build()

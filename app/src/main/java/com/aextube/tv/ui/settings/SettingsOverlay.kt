@@ -1,9 +1,9 @@
 package com.aextube.tv.ui.settings
 
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.core.net.toUri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -379,7 +379,7 @@ fun SettingsOverlay(
                                             runCatching {
                                                 val intent = Intent(
                                                     Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                                    Uri.parse("package:${context.packageName}"),
+                                                    "package:${context.packageName}".toUri(),
                                                 )
                                                 context.startActivity(intent)
                                             }

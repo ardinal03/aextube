@@ -10,6 +10,7 @@ import com.aextube.tv.data.db.PlaylistDao
 import com.aextube.tv.data.db.PlaylistEntity
 import com.aextube.tv.data.db.WatchHistoryDao
 import com.aextube.tv.data.db.WatchHistoryEntity
+import com.aextube.tv.data.parser.BoundedInputStream
 import com.aextube.tv.data.parser.HeaderJsonCodec
 import com.aextube.tv.data.parser.M3uParser
 import com.aextube.tv.data.prefs.PreferencesRepository
@@ -162,12 +163,15 @@ class PlaylistRepository @Inject constructor(
                 }
                 val body = response.body
                     ?: return@withContext ImportResult.Failure("Empty response from playlist URL")
+                if (body.contentLength() > MAX_M3U_BYTES) {
+                    return@withContext ImportResult.Failure("Playlist exceeds 50 MB size limit")
+                }
 
-                // Snapshot existing user overrides keyed by streamUrl / tvgId / name before replacing
+                // Snapshot existing user overrides keyed by streamUrl / name before replacing
                 val oldChannels = channelDao.getAllByPlaylist(playlistId)
                 val oldOverrides = channelDao.getOverridesByPlaylist(playlistId).associateBy { it.channelId }
-                val overrideByUrl = HashMap<String, ChannelOverrideEntity>()
-                val overrideByName = HashMap<String, ChannelOverrideEntity>()
+                val overrideByUrl = HashMap<String, ChannelOverrideEntity>(oldOverrides.size)
+                val overrideByName = HashMap<String, ChannelOverrideEntity>(oldOverrides.size)
                 oldChannels.forEach { ch ->
                     val ov = oldOverrides[ch.id] ?: return@forEach
                     overrideByUrl[ch.streamUrl] = ov
@@ -177,21 +181,63 @@ class PlaylistRepository @Inject constructor(
                 val groupIdsByName = LinkedHashMap<String, Long>()
                 var nextGroupOrder = 0
                 var updatedEpgUrl = playlist.epgUrl
+                var clearedOldRows = false
 
                 val parseResult = database.withTransaction {
-                    val tempGroups = LinkedHashMap<String, MutableList<com.aextube.tv.data.parser.ParsedChannel>>()
                     val result = M3uParser.parseStreaming(
-                        inputStream = body.byteStream(),
+                        inputStream = BoundedInputStream(body.byteStream(), MAX_M3U_BYTES),
                         batchSize = 500,
                         onHeader = { header ->
                             if (!header.epgUrl.isNullOrBlank()) {
                                 updatedEpgUrl = header.epgUrl
                             }
                         },
-                        onBatch = { batch ->
-                            batch.forEach { ch ->
-                                tempGroups.getOrPut(ch.groupName) { mutableListOf() }.add(ch)
+                        onBatch = { parsedBatch ->
+                            if (!clearedOldRows) {
+                                // Clear old groups only once valid channels arrive; rollback restores them if parsing fails
+                                channelDao.deleteGroupsByPlaylist(playlistId)
+                                clearedOldRows = true
                             }
+
+                            val missingGroups = parsedBatch
+                                .map { it.groupName }
+                                .distinct()
+                                .filter { !groupIdsByName.containsKey(it) }
+
+                            if (missingGroups.isNotEmpty()) {
+                                val newGroups = missingGroups.map { groupName ->
+                                    ChannelGroupEntity(
+                                        playlistId = playlistId,
+                                        name = groupName,
+                                        sortOrder = nextGroupOrder++,
+                                    )
+                                }
+                                val insertedIds = channelDao.insertGroups(newGroups)
+                                missingGroups.zip(insertedIds).forEach { (gName, gId) ->
+                                    groupIdsByName[gName] = gId
+                                }
+                            }
+
+                            val entities = parsedBatch.map { ch ->
+                                ChannelEntity(
+                                    playlistId = playlistId,
+                                    groupId = groupIdsByName.getValue(ch.groupName),
+                                    channelNumber = ch.channelNumber,
+                                    name = ch.name,
+                                    streamUrl = ch.streamUrl,
+                                    logoUrl = ch.logoUrl,
+                                    tvgId = ch.tvgId,
+                                    tvgName = ch.tvgName,
+                                    tvgShiftMinutes = ch.tvgShiftMinutes,
+                                    userAgent = ch.userAgent,
+                                    referrer = ch.referrer,
+                                    headersJson = HeaderJsonCodec.encode(ch.customHeaders),
+                                    drmType = ch.drmScheme?.wireValue,
+                                    drmLicenseKey = ch.drmLicenseKey,
+                                    manifestType = ch.manifestType?.wireValue,
+                                )
+                            }
+                            channelDao.insertChannels(entities)
                         },
                     )
 
@@ -199,51 +245,16 @@ class PlaylistRepository @Inject constructor(
                         throw EmptyPlaylistException()
                     }
 
-                    // Replace groups & channels cleanly inside transaction (cascades old channels)
-                    channelDao.deleteGroupsByPlaylist(playlistId)
                     playlistDao.updateMetadata(playlistId, updatedEpgUrl, System.currentTimeMillis())
 
-                    val groupEntities = tempGroups.keys.map { groupName ->
-                        ChannelGroupEntity(
-                            playlistId = playlistId,
-                            name = groupName,
-                            sortOrder = nextGroupOrder++,
-                        )
-                    }
-                    val insertedGroupIds = channelDao.insertGroups(groupEntities)
-                    tempGroups.keys.zip(insertedGroupIds).forEach { (gName, gId) ->
-                        groupIdsByName[gName] = gId
-                    }
-
-                    tempGroups.values.flatten().chunked(500).forEach { chunk ->
-                        val entities = chunk.map { ch ->
-                            ChannelEntity(
-                                playlistId = playlistId,
-                                groupId = groupIdsByName.getValue(ch.groupName),
-                                channelNumber = ch.channelNumber,
-                                name = ch.name,
-                                streamUrl = ch.streamUrl,
-                                logoUrl = ch.logoUrl,
-                                tvgId = ch.tvgId,
-                                tvgName = ch.tvgName,
-                                tvgShiftMinutes = ch.tvgShiftMinutes,
-                                userAgent = ch.userAgent,
-                                referrer = ch.referrer,
-                                headersJson = HeaderJsonCodec.encode(ch.customHeaders),
-                                drmType = ch.drmScheme?.wireValue,
-                                drmLicenseKey = ch.drmLicenseKey,
-                                manifestType = ch.manifestType?.wireValue,
-                            )
-                        }
-                        channelDao.insertChannels(entities)
-                    }
-
                     // Re-apply preserved favorites/locks/hides to matching refreshed channels
-                    val refreshedChannels = channelDao.getAllByPlaylist(playlistId)
-                    refreshedChannels.forEach { ch ->
-                        val matched = overrideByUrl[ch.streamUrl] ?: overrideByName[ch.name.lowercase()]
-                        if (matched != null && (matched.isFavorite || matched.isHidden || matched.isLocked)) {
-                            channelDao.upsertOverride(matched.copy(channelId = ch.id))
+                    if (overrideByUrl.isNotEmpty()) {
+                        val refreshedChannels = channelDao.getAllByPlaylist(playlistId)
+                        refreshedChannels.forEach { ch ->
+                            val matched = overrideByUrl[ch.streamUrl] ?: overrideByName[ch.name.lowercase()]
+                            if (matched != null && (matched.isFavorite || matched.isHidden || matched.isLocked)) {
+                                channelDao.upsertOverride(matched.copy(channelId = ch.id))
+                            }
                         }
                     }
 
@@ -259,6 +270,8 @@ class PlaylistRepository @Inject constructor(
             }
         } catch (_: EmptyPlaylistException) {
             ImportResult.Failure("Refreshed playlist contained no valid streams; kept existing channels")
+        } catch (e: BoundedInputStream.PayloadTooLargeException) {
+            ImportResult.Failure(e.message ?: "Playlist exceeds 50 MB size limit")
         } catch (e: IOException) {
             ImportResult.Failure("Network error: ${e.message ?: "unable to reach playlist URL"}")
         } catch (e: Exception) {
@@ -289,6 +302,9 @@ class PlaylistRepository @Inject constructor(
                 }
                 val body = response.body
                     ?: return@withContext ImportResult.Failure("Empty response body from server")
+                if (body.contentLength() > MAX_M3U_BYTES) {
+                    return@withContext ImportResult.Failure("Playlist exceeds 50 MB size limit")
+                }
 
                 val resolvedName = name.trim().ifBlank {
                     cleanUrl.substringAfterLast('/').substringBefore('?').ifBlank { "My Playlist" }
@@ -321,7 +337,7 @@ class PlaylistRepository @Inject constructor(
         try {
             val parseResult = database.withTransaction {
                 val result = M3uParser.parseStreaming(
-                    inputStream = inputStream,
+                    inputStream = BoundedInputStream(inputStream, MAX_M3U_BYTES),
                     batchSize = 500,
                     onHeader = { header ->
                         resolvedEpgUrl = header.epgUrl
@@ -396,10 +412,16 @@ class PlaylistRepository @Inject constructor(
             )
         } catch (_: EmptyPlaylistException) {
             ImportResult.Failure("No valid stream URLs found in playlist")
+        } catch (e: BoundedInputStream.PayloadTooLargeException) {
+            ImportResult.Failure(e.message ?: "Playlist exceeds 50 MB size limit")
         } catch (e: Exception) {
             ImportResult.Failure("Parse failed: ${e.message ?: "invalid playlist"}")
         }
     }
 
     private class EmptyPlaylistException : RuntimeException()
+
+    companion object {
+        private const val MAX_M3U_BYTES = 50L * 1024L * 1024L
+    }
 }

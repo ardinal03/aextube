@@ -5,6 +5,7 @@ import com.aextube.tv.data.db.AexTubeDatabase
 import com.aextube.tv.data.db.ChannelEntity
 import com.aextube.tv.data.db.EpgDao
 import com.aextube.tv.data.db.EpgProgramEntity
+import com.aextube.tv.data.parser.BoundedInputStream
 import com.aextube.tv.data.parser.XmltvParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -52,6 +53,9 @@ class EpgRepository @Inject constructor(
                 }
                 val body = response.body
                     ?: return@withContext EpgSyncResult.Failure("Empty EPG response body")
+                if (body.contentLength() > MAX_EPG_BYTES) {
+                    return@withContext EpgSyncResult.Failure("EPG file exceeds 150 MB size limit")
+                }
                 importFromStream(body.byteStream())
             }
         } catch (e: IOException) {
@@ -67,7 +71,7 @@ class EpgRepository @Inject constructor(
             val summary = database.withTransaction {
                 epgDao.pruneExpired(nowMs - RETENTION_MS)
                 XmltvParser.parseStreaming(
-                    rawStream = inputStream,
+                    rawStream = BoundedInputStream(inputStream, MAX_EPG_BYTES),
                     nowEpochMs = nowMs,
                     batchSize = 500,
                     onBatch = { batch -> epgDao.insertBatch(batch) },
@@ -78,8 +82,16 @@ class EpgRepository @Inject constructor(
             } else {
                 EpgSyncResult.Success(summary.insertedPrograms)
             }
+        } catch (e: BoundedInputStream.PayloadTooLargeException) {
+            EpgSyncResult.Failure(e.message ?: "EPG file exceeds 150 MB size limit")
         } catch (e: Exception) {
             EpgSyncResult.Failure("Invalid XMLTV EPG file: ${e.message ?: "parse error"}")
+        }
+    }
+
+    suspend fun pruneExpiredOnStartup() = withContext(Dispatchers.IO) {
+        runCatching {
+            epgDao.pruneExpired(System.currentTimeMillis() - RETENTION_MS)
         }
     }
 
@@ -162,5 +174,6 @@ class EpgRepository @Inject constructor(
 
     companion object {
         private const val RETENTION_MS = 24L * 60L * 60L * 1000L
+        private const val MAX_EPG_BYTES = 150L * 1024L * 1024L
     }
 }
