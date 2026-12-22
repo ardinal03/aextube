@@ -1,5 +1,6 @@
 package com.aextube.tv.ui.player
 
+import android.view.KeyEvent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,6 +28,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -56,12 +61,21 @@ fun ChannelDrawer(
     onLongPressChannel: (ChannelEntity) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val firstChannelFocus = remember { FocusRequester() }
+    val targetChannelFocus = remember { FocusRequester() }
     val firstGroupFocus = remember { FocusRequester() }
+    val channelListState = rememberLazyListState()
+
+    val targetChannelId = remember(channels, currentChannelId) {
+        channels.firstOrNull { it.id == currentChannelId }?.id ?: channels.firstOrNull()?.id
+    }
 
     LaunchedEffect(Unit) {
+        val currentIdx = channels.indexOfFirst { it.id == currentChannelId }
+        if (currentIdx > 0) {
+            channelListState.scrollToItem(maxOf(0, currentIdx - 2))
+        }
         if (channels.isNotEmpty()) {
-            runCatching { firstChannelFocus.requestFocus() }
+            runCatching { targetChannelFocus.requestFocus() }
         } else {
             runCatching { firstGroupFocus.requestFocus() }
         }
@@ -148,7 +162,7 @@ fun ChannelDrawer(
                 .fillMaxHeight(),
         ) {
             Text(
-                text = "${channels.size} Channels  •  Hold OK for options",
+                text = "${channels.size} Channels  •  Hold OK or Menu for options",
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -168,18 +182,29 @@ fun ChannelDrawer(
             } else {
                 val context = LocalContext.current
                 LazyColumn(
+                    state = channelListState,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     items(channels, key = { it.id }) { channel ->
                         val isPlaying = channel.id == currentChannelId
-                        val isFirst = channel.id == channels.firstOrNull()?.id
+                        val isTarget = channel.id == targetChannelId
                         Card(
                             onClick = { onSelectChannel(channel) },
                             onLongClick = { onLongPressChannel(channel) },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .then(if (isFirst) Modifier.focusRequester(firstChannelFocus) else Modifier),
+                                .then(if (isTarget) Modifier.focusRequester(targetChannelFocus) else Modifier)
+                                .onPreviewKeyEvent { keyEvent ->
+                                    if (keyEvent.type == KeyEventType.KeyDown &&
+                                        keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_MENU
+                                    ) {
+                                        onLongPressChannel(channel)
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                },
                             shape = CardDefaults.shape(RoundedCornerShape(10.dp)),
                             colors = CardDefaults.colors(
                                 containerColor = if (isPlaying) Color(0xFF16324F) else Color(0xFF151C2B),

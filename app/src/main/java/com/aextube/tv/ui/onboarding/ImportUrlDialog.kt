@@ -11,10 +11,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,13 +28,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
@@ -50,26 +58,31 @@ fun ImportUrlDialog(
     var playlistName by remember { mutableStateOf("My Live TV") }
     var playlistUrl by remember { mutableStateOf("") }
     val urlFocus = remember { FocusRequester() }
+    val importBtnFocus = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
         runCatching { urlFocus.requestFocus() }
     }
 
     val isImporting = importState is ImportUiState.Importing
+    val canSubmit = !isImporting && playlistUrl.isNotBlank()
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xCC06090F)),
+            .background(Color(0xCC06090F))
+            .imePadding()
+            .padding(horizontal = 24.dp, vertical = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(
             modifier = Modifier
-                .width(620.dp)
+                .width(600.dp)
                 .clip(RoundedCornerShape(18.dp))
                 .background(Color(0xFF151C2B))
                 .border(1.dp, Color(0xFF334155), RoundedCornerShape(18.dp))
-                .padding(28.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
         ) {
             Text(
                 text = "Import M3U / M3U8 Playlist URL",
@@ -97,6 +110,8 @@ fun ImportUrlDialog(
                 onValueChange = { playlistName = it },
                 placeholder = "e.g. Living Room TV",
                 enabled = !isImporting,
+                imeAction = ImeAction.Next,
+                onImeAction = { runCatching { urlFocus.requestFocus() } },
             )
 
             Spacer(modifier = Modifier.height(14.dp))
@@ -112,6 +127,14 @@ fun ImportUrlDialog(
                 onValueChange = { playlistUrl = it },
                 placeholder = "https://example.com/playlist.m3u8",
                 enabled = !isImporting,
+                imeAction = ImeAction.Done,
+                onImeAction = {
+                    if (canSubmit) {
+                        onImport(playlistName, playlistUrl)
+                    } else {
+                        runCatching { importBtnFocus.requestFocus() }
+                    }
+                },
                 modifier = Modifier.focusRequester(urlFocus),
             )
 
@@ -148,8 +171,9 @@ fun ImportUrlDialog(
                 DialogButton(
                     label = if (isImporting) "Importing..." else "Import Playlist",
                     isPrimary = true,
-                    enabled = !isImporting && playlistUrl.isNotBlank(),
+                    enabled = canSubmit,
                     onClick = { onImport(playlistName, playlistUrl) },
+                    modifier = Modifier.focusRequester(importBtnFocus),
                 )
             }
         }
@@ -162,14 +186,22 @@ private fun TvTextInput(
     onValueChange: (String) -> Unit,
     placeholder: String,
     enabled: Boolean,
+    imeAction: ImeAction,
+    onImeAction: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var isFocused by remember { mutableStateOf(false) }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
             .background(Color(0xFF0B0F19))
-            .border(1.dp, Color(0xFF475569), RoundedCornerShape(10.dp))
+            .border(
+                width = if (isFocused) 2.dp else 1.dp,
+                color = if (isFocused) Color(0xFF38BDF8) else Color(0xFF475569),
+                shape = RoundedCornerShape(10.dp),
+            )
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         if (value.isEmpty()) {
@@ -188,8 +220,15 @@ private fun TvTextInput(
                 color = Color(0xFFF1F5F9),
                 fontSize = 15.sp,
             ),
+            keyboardOptions = KeyboardOptions(imeAction = imeAction),
+            keyboardActions = KeyboardActions(
+                onNext = { onImeAction() },
+                onDone = { onImeAction() },
+            ),
             cursorBrush = SolidColor(Color(0xFF38BDF8)),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged { isFocused = it.isFocused },
         )
     }
 }
@@ -201,9 +240,11 @@ private fun DialogButton(
     isPrimary: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Card(
         onClick = { if (enabled) onClick() },
+        modifier = modifier.alpha(if (enabled) 1f else 0.45f),
         shape = CardDefaults.shape(RoundedCornerShape(10.dp)),
         colors = CardDefaults.colors(
             containerColor = if (isPrimary) Color(0xFF0284C7) else Color(0xFF1E293B),

@@ -74,6 +74,8 @@ fun LiveVideoSurface(
                     )
                     useController = false
                     keepScreenOn = true
+                    isFocusable = false
+                    isFocusableInTouchMode = false
                     setShutterBackgroundColor(Color.BLACK)
                     this.resizeMode = resizeMode
                     player = exoPlayer

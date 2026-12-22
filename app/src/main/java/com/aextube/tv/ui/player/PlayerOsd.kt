@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -45,6 +44,7 @@ private enum class OsdSubPanel {
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun PlayerOsd(
+    channelTitle: String?,
     aspectRatioMode: AspectRatioMode,
     bufferProfile: BufferProfile,
     audioTracks: List<TrackOption>,
@@ -55,6 +55,7 @@ fun PlayerOsd(
     onSelectAudioTrack: (TrackOption) -> Unit,
     onSelectSubtitleTrack: (TrackOption) -> Unit,
     onDisableSubtitles: () -> Unit,
+    onQuickRecall: () -> Unit,
     onOpenAddPlaylist: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -74,44 +75,60 @@ fun PlayerOsd(
             .padding(20.dp),
     ) {
         Text(
-            text = "Player Controls",
+            text = channelTitle?.let { "$it  •  Player Controls" } ?: "Player Controls",
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
         )
         Spacer(modifier = Modifier.height(12.dp))
 
-        Row(
+        LazyRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            OsdActionPill(
-                label = "Audio (${audioTracks.size})",
-                highlighted = subPanel == OsdSubPanel.AUDIO,
-                onClick = {
-                    subPanel = if (subPanel == OsdSubPanel.AUDIO) OsdSubPanel.NONE else OsdSubPanel.AUDIO
-                },
-                modifier = Modifier.focusRequester(firstButtonFocus),
-            )
-            OsdActionPill(
-                label = if (subtitlesDisabled) "Subtitles: Off" else "Subtitles (${subtitleTracks.size})",
-                highlighted = subPanel == OsdSubPanel.SUBTITLES,
-                onClick = {
-                    subPanel = if (subPanel == OsdSubPanel.SUBTITLES) OsdSubPanel.NONE else OsdSubPanel.SUBTITLES
-                },
-            )
-            OsdActionPill(
-                label = "Aspect: ${aspectRatioMode.displayName()}",
-                onClick = onCycleAspectRatio,
-            )
-            OsdActionPill(
-                label = "Buffer: ${bufferProfile.displayName()}",
-                onClick = onCycleBufferProfile,
-            )
-            OsdActionPill(
-                label = "+ Add M3U URL",
-                onClick = onOpenAddPlaylist,
-            )
+            item {
+                OsdActionPill(
+                    label = "Audio (${audioTracks.size})",
+                    highlighted = subPanel == OsdSubPanel.AUDIO,
+                    onClick = {
+                        subPanel = if (subPanel == OsdSubPanel.AUDIO) OsdSubPanel.NONE else OsdSubPanel.AUDIO
+                    },
+                    modifier = Modifier.focusRequester(firstButtonFocus),
+                )
+            }
+            item {
+                OsdActionPill(
+                    label = if (subtitlesDisabled) "Subtitles: Off" else "Subtitles (${subtitleTracks.size})",
+                    highlighted = subPanel == OsdSubPanel.SUBTITLES,
+                    onClick = {
+                        subPanel = if (subPanel == OsdSubPanel.SUBTITLES) OsdSubPanel.NONE else OsdSubPanel.SUBTITLES
+                    },
+                )
+            }
+            item {
+                OsdActionPill(
+                    label = "Aspect: ${aspectRatioMode.displayName()}",
+                    onClick = onCycleAspectRatio,
+                )
+            }
+            item {
+                OsdActionPill(
+                    label = "Buffer: ${bufferProfile.displayName()}",
+                    onClick = onCycleBufferProfile,
+                )
+            }
+            item {
+                OsdActionPill(
+                    label = "Prev Channel",
+                    onClick = onQuickRecall,
+                )
+            }
+            item {
+                OsdActionPill(
+                    label = "+ Add M3U URL",
+                    onClick = onOpenAddPlaylist,
+                )
+            }
         }
 
         if (subPanel == OsdSubPanel.AUDIO) {

@@ -1,11 +1,13 @@
 package com.aextube.tv.ui.player
 
+import android.app.Activity
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +19,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,6 +32,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,17 +55,33 @@ fun PlayerScreen(
     exoPlayer: ExoPlayer?,
     viewModel: PlayerViewModel,
 ) {
+    val context = LocalContext.current
     val playerFocus = remember { FocusRequester() }
+    var lastBackPressMs by remember { mutableLongStateOf(0L) }
 
-    LaunchedEffect(uiState.overlay) {
-        if (uiState.overlay == ActiveOverlay.None || uiState.overlay == ActiveOverlay.ZapBanner) {
+    val isErrorVisible = uiState.playbackStatus is PlaybackStatus.Error &&
+        (uiState.overlay == ActiveOverlay.None || uiState.overlay == ActiveOverlay.ZapBanner)
+
+    LaunchedEffect(uiState.overlay, isErrorVisible) {
+        if (!isErrorVisible &&
+            (uiState.overlay == ActiveOverlay.None || uiState.overlay == ActiveOverlay.ZapBanner)
+        ) {
             runCatching { playerFocus.requestFocus() }
         }
     }
 
-    BackHandler(enabled = uiState.overlay != ActiveOverlay.None) {
+    BackHandler {
         when (uiState.overlay) {
             is ActiveOverlay.ChannelContextMenu -> viewModel.openDrawer()
+            ActiveOverlay.None -> {
+                val now = System.currentTimeMillis()
+                if (now - lastBackPressMs < 2_500L) {
+                    (context as? Activity)?.finish()
+                } else {
+                    lastBackPressMs = now
+                    viewModel.showToast("Press Back again to exit")
+                }
+            }
             else -> viewModel.closeOverlay()
         }
     }
@@ -72,8 +95,26 @@ fun PlayerScreen(
                 if (keyEvent.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 val code = keyEvent.nativeKeyEvent.keyCode
 
-                // Global remote shortcuts that work when no modal dialog is open
+                // Always allow physical CH+/CH-/LAST_CHANNEL when not inside a modal dialog
                 if (uiState.overlay == ActiveOverlay.None || uiState.overlay == ActiveOverlay.ZapBanner) {
+                    when (code) {
+                        KeyEvent.KEYCODE_CHANNEL_UP -> {
+                            viewModel.zapNext()
+                            return@onPreviewKeyEvent true
+                        }
+                        KeyEvent.KEYCODE_CHANNEL_DOWN -> {
+                            viewModel.zapPrevious()
+                            return@onPreviewKeyEvent true
+                        }
+                        KeyEvent.KEYCODE_LAST_CHANNEL -> {
+                            viewModel.quickRecall()
+                            return@onPreviewKeyEvent true
+                        }
+                    }
+
+                    // Do not intercept D-Pad/OK when ErrorOverlay is showing its buttons
+                    if (isErrorVisible) return@onPreviewKeyEvent false
+
                     when (code) {
                         KeyEvent.KEYCODE_DPAD_CENTER,
                         KeyEvent.KEYCODE_ENTER,
@@ -81,15 +122,11 @@ fun PlayerScreen(
                             viewModel.openDrawer()
                             true
                         }
-                        KeyEvent.KEYCODE_CHANNEL_UP,
-                        KeyEvent.KEYCODE_DPAD_UP,
-                        -> {
+                        KeyEvent.KEYCODE_DPAD_UP -> {
                             viewModel.zapNext()
                             true
                         }
-                        KeyEvent.KEYCODE_CHANNEL_DOWN,
-                        KeyEvent.KEYCODE_DPAD_DOWN,
-                        -> {
+                        KeyEvent.KEYCODE_DPAD_DOWN -> {
                             viewModel.zapPrevious()
                             true
                         }
@@ -108,10 +145,6 @@ fun PlayerScreen(
                             }
                             true
                         }
-                        KeyEvent.KEYCODE_LAST_CHANNEL -> {
-                            viewModel.quickRecall()
-                            true
-                        }
                         else -> false
                     }
                 } else {
@@ -124,31 +157,52 @@ fun PlayerScreen(
             aspectRatioMode = uiState.aspectRatioMode,
             onPause = viewModel::onLifecyclePause,
             onResume = viewModel::onLifecycleResume,
+            modifier = Modifier.pointerInput(uiState.overlay) {
+                detectTapGestures { offset ->
+                    when (uiState.overlay) {
+                        ActiveOverlay.None, ActiveOverlay.ZapBanner -> {
+                            if (offset.x < size.width / 2f) {
+                                viewModel.openDrawer()
+                            } else {
+                                viewModel.openOsd()
+                            }
+                        }
+                        ActiveOverlay.ChannelDrawer, ActiveOverlay.PlayerOsd -> {
+                            viewModel.closeOverlay()
+                        }
+                        else -> Unit
+                    }
+                }
+            },
         )
 
         // Playback Status Overlay (Buffering / Reconnecting / Error)
-        when (val status = uiState.playbackStatus) {
-            PlaybackStatus.Buffering -> {
-                StatusPill(
-                    text = "Buffering...",
-                    modifier = Modifier.align(Alignment.Center),
-                )
+        if (uiState.overlay == ActiveOverlay.None || uiState.overlay == ActiveOverlay.ZapBanner) {
+            when (val status = uiState.playbackStatus) {
+                PlaybackStatus.Buffering -> {
+                    StatusPill(
+                        text = "Buffering ${uiState.currentChannel?.name ?: ""}...",
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                }
+                is PlaybackStatus.Reconnecting -> {
+                    StatusPill(
+                        text = "Reconnecting (${status.attempt}/${status.maxAttempts})...",
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                }
+                is PlaybackStatus.Error -> {
+                    ErrorOverlay(
+                        channelName = uiState.currentChannel?.name,
+                        message = status.message,
+                        onRetry = viewModel::retryPlayback,
+                        onNextChannel = viewModel::zapNext,
+                        onOpenChannels = viewModel::openDrawer,
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                }
+                PlaybackStatus.Idle, PlaybackStatus.Playing -> Unit
             }
-            is PlaybackStatus.Reconnecting -> {
-                StatusPill(
-                    text = "Reconnecting (${status.attempt}/${status.maxAttempts})...",
-                    modifier = Modifier.align(Alignment.Center),
-                )
-            }
-            is PlaybackStatus.Error -> {
-                ErrorOverlay(
-                    message = status.message,
-                    onRetry = viewModel::retryPlayback,
-                    onOpenChannels = viewModel::openDrawer,
-                    modifier = Modifier.align(Alignment.Center),
-                )
-            }
-            PlaybackStatus.Idle, PlaybackStatus.Playing -> Unit
         }
 
         // Active Overlays
@@ -179,6 +233,7 @@ fun PlayerScreen(
             }
             ActiveOverlay.PlayerOsd -> {
                 PlayerOsd(
+                    channelTitle = uiState.currentChannel?.let { "${it.channelNumber}. ${it.name}" },
                     aspectRatioMode = uiState.aspectRatioMode,
                     bufferProfile = uiState.bufferProfile,
                     audioTracks = uiState.audioTracks,
@@ -189,6 +244,7 @@ fun PlayerScreen(
                     onSelectAudioTrack = viewModel::selectAudioTrack,
                     onSelectSubtitleTrack = viewModel::selectSubtitleTrack,
                     onDisableSubtitles = viewModel::disableSubtitles,
+                    onQuickRecall = viewModel::quickRecall,
                     onOpenAddPlaylist = viewModel::openImportUrlDialog,
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
@@ -251,34 +307,44 @@ private fun StatusPill(
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun ErrorOverlay(
+    channelName: String?,
     message: String,
     onRetry: () -> Unit,
+    onNextChannel: () -> Unit,
     onOpenChannels: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val retryFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { retryFocus.requestFocus() } }
+
     Column(
         modifier = modifier
-            .width(440.dp)
+            .width(460.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(Color(0xE6151C2B))
             .border(1.dp, MaterialTheme.colorScheme.error, RoundedCornerShape(16.dp))
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
-            text = "Playback Error",
-            fontSize = 20.sp,
+            text = channelName?.let { "Cannot Play: $it" } ?: "Playback Error",
+            fontSize = 19.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.error,
         )
         Text(
             text = message,
-            fontSize = 15.sp,
+            fontSize = 14.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(modifier = Modifier.height(4.dp))
-        CompactTvButton(label = "Retry Stream", onClick = onRetry)
+        CompactTvButton(
+            label = "Retry Stream",
+            onClick = onRetry,
+            modifier = Modifier.focusRequester(retryFocus),
+        )
+        CompactTvButton(label = "Next Channel", onClick = onNextChannel)
         CompactTvButton(label = "Open Channel List", onClick = onOpenChannels)
     }
 }

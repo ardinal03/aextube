@@ -37,8 +37,12 @@ class MediaSourceBuilder @Inject constructor(
         headers.putAll(HeaderJsonCodec.decode(channel.headersJson))
         channel.referrer?.takeIf { it.isNotBlank() }?.let { headers["Referer"] = it }
 
+        val resolvedUserAgent = channel.userAgent
+            ?.takeIf { it.isNotBlank() }
+            ?: DEFAULT_USER_AGENT
+
         val dataSourceFactory = OkHttpDataSource.Factory(okHttpClient).apply {
-            channel.userAgent?.takeIf { it.isNotBlank() }?.let { setUserAgent(it) }
+            setUserAgent(resolvedUserAgent)
             if (headers.isNotEmpty()) {
                 setDefaultRequestProperties(headers)
             }
@@ -137,5 +141,10 @@ class MediaSourceBuilder @Inject constructor(
             path.endsWith(".ts") -> ManifestType.PROGRESSIVE
             else -> null
         }
+    }
+
+    companion object {
+        private const val DEFAULT_USER_AGENT =
+            "Mozilla/5.0 (Linux; Android 11; Android TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
     }
 }

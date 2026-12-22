@@ -106,14 +106,19 @@ class PlayerViewModel @Inject constructor(
     private var hasAutoTunedForPlaylistId: Long? = null
 
     init {
+        // Attach scope synchronously BEFORE any playlist observer can trigger playback
+        playerController.attachScope(viewModelScope, BufferProfile.BALANCED)
+
         viewModelScope.launch {
             val initialPrefs = preferencesRepository.getSnapshot()
-            playerController.attachScope(viewModelScope, initialPrefs.bufferProfile)
             _uiState.update {
                 it.copy(
                     aspectRatioMode = initialPrefs.defaultAspectRatio,
                     bufferProfile = initialPrefs.bufferProfile,
                 )
+            }
+            if (initialPrefs.bufferProfile != BufferProfile.BALANCED) {
+                playerController.updateBufferProfile(initialPrefs.bufferProfile)
             }
         }
 

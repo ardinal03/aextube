@@ -1,5 +1,6 @@
 package com.aextube.tv.player
 
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.Format
@@ -26,6 +27,7 @@ class LivePlayerController @Inject constructor(
 ) {
     private val reconnectPolicy = ReconnectPolicy()
     private var reconnectJob: Job? = null
+    private var bufferingWatchdogJob: Job? = null
     private var controllerScope: CoroutineScope? = null
     private var activeChannel: ChannelEntity? = null
     private var activeBufferProfile: BufferProfile = BufferProfile.BALANCED
@@ -55,17 +57,21 @@ class LivePlayerController @Inject constructor(
                     if (_status.value !is PlaybackStatus.Reconnecting) {
                         _status.value = PlaybackStatus.Buffering
                     }
+                    startBufferingWatchdog()
                 }
                 Player.STATE_READY -> {
+                    bufferingWatchdogJob?.cancel()
                     reconnectPolicy.reset()
                     reconnectJob?.cancel()
                     _status.value = PlaybackStatus.Playing
                 }
                 Player.STATE_ENDED -> {
-                    // Live streams shouldn't end normally; try reconnecting
+                    bufferingWatchdogJob?.cancel()
                     scheduleReconnect("Stream ended unexpectedly")
                 }
-                Player.STATE_IDLE -> Unit
+                Player.STATE_IDLE -> {
+                    bufferingWatchdogJob?.cancel()
+                }
             }
         }
 
@@ -82,12 +88,15 @@ class LivePlayerController @Inject constructor(
         }
 
         override fun onPlayerError(error: PlaybackException) {
+            bufferingWatchdogJob?.cancel()
+            Log.w(TAG, "Playback error on ${activeChannel?.name}: ${error.errorCodeName}", error)
             val player = _exoPlayer.value ?: return
             when (ReconnectPolicy.classify(error)) {
                 PlaybackErrorKind.BEHIND_LIVE_WINDOW -> {
                     _status.value = PlaybackStatus.Buffering
                     player.seekToDefaultPosition()
                     player.prepare()
+                    startBufferingWatchdog()
                 }
                 PlaybackErrorKind.RECOVERABLE_NETWORK -> {
                     scheduleReconnect(ReconnectPolicy.friendlyMessage(error))
@@ -110,6 +119,7 @@ class LivePlayerController @Inject constructor(
     fun play(channel: ChannelEntity) {
         activeChannel = channel
         reconnectJob?.cancel()
+        bufferingWatchdogJob?.cancel()
         reconnectPolicy.reset()
         _mediaInfo.value = StreamMediaInfo()
         _audioTracks.value = emptyList()
@@ -118,11 +128,14 @@ class LivePlayerController @Inject constructor(
 
         val player = ensurePlayer()
         try {
+            player.stop()
             val source = mediaSourceBuilder.build(channel)
             player.setMediaSource(source)
             player.prepare()
             player.playWhenReady = true
+            startBufferingWatchdog()
         } catch (e: Exception) {
+            Log.e(TAG, "Failed to start channel ${channel.name}", e)
             _status.value = PlaybackStatus.Error(e.message ?: "Unable to initialize stream")
         }
     }
@@ -170,15 +183,22 @@ class LivePlayerController @Inject constructor(
     }
 
     fun pause() {
+        bufferingWatchdogJob?.cancel()
         _exoPlayer.value?.playWhenReady = false
     }
 
     fun resume() {
-        _exoPlayer.value?.playWhenReady = true
+        _exoPlayer.value?.let { player ->
+            player.playWhenReady = true
+            if (player.playbackState == Player.STATE_BUFFERING) {
+                startBufferingWatchdog()
+            }
+        }
     }
 
     fun release() {
         reconnectJob?.cancel()
+        bufferingWatchdogJob?.cancel()
         releasePlayerOnly()
         _status.value = PlaybackStatus.Idle
     }
@@ -200,10 +220,28 @@ class LivePlayerController @Inject constructor(
         _exoPlayer.value = null
     }
 
+    private fun startBufferingWatchdog() {
+        val scope = controllerScope ?: return
+        bufferingWatchdogJob?.cancel()
+        bufferingWatchdogJob = scope.launch {
+            delay(BUFFERING_TIMEOUT_MS)
+            val player = _exoPlayer.value ?: return@launch
+            if (player.playbackState == Player.STATE_BUFFERING && player.playWhenReady) {
+                Log.w(TAG, "Buffering watchdog triggered for ${activeChannel?.name}")
+                player.stop()
+                scheduleReconnect("Stream timed out (server slow or offline)")
+            }
+        }
+    }
+
     @OptIn(UnstableApi::class)
     private fun scheduleReconnect(fallbackMessage: String) {
         val channel = activeChannel ?: return
-        val scope = controllerScope ?: return
+        val scope = controllerScope
+        if (scope == null) {
+            _status.value = PlaybackStatus.Error(fallbackMessage)
+            return
+        }
         val delayMs = reconnectPolicy.nextDelayMs()
         if (delayMs == null) {
             _status.value = PlaybackStatus.Error(fallbackMessage)
@@ -217,10 +255,12 @@ class LivePlayerController @Inject constructor(
             delay(delayMs)
             val player = _exoPlayer.value ?: return@launch
             try {
+                player.stop()
                 val source = mediaSourceBuilder.build(channel)
                 player.setMediaSource(source)
                 player.prepare()
                 player.playWhenReady = true
+                startBufferingWatchdog()
             } catch (e: Exception) {
                 _status.value = PlaybackStatus.Error(e.message ?: fallbackMessage)
             }
@@ -305,4 +345,9 @@ class LivePlayerController @Inject constructor(
             "audio/flac" -> "FLAC"
             else -> null
         }
+
+    companion object {
+        private const val TAG = "LivePlayerController"
+        private const val BUFFERING_TIMEOUT_MS = 15_000L
+    }
 }

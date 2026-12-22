@@ -73,7 +73,7 @@ interface ChannelDao {
         WHERE c.playlistId = :playlistId
           AND g.isHidden = 0
           AND COALESCE(o.isHidden, 0) = 0
-        ORDER BY g.sortOrder ASC, c.channelNumber ASC, c.id ASC
+        ORDER BY c.channelNumber ASC, c.id ASC
         """,
     )
     fun observeAllVisibleChannels(playlistId: Long): Flow<List<ChannelEntity>>

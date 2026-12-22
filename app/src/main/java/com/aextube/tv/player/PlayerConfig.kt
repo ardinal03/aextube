@@ -7,20 +7,20 @@ enum class BufferProfile(
     val bufferForPlaybackAfterRebufferMs: Int,
 ) {
     LOW_LATENCY(
-        minBufferMs = 2_500,
-        maxBufferMs = 10_000,
-        bufferForPlaybackMs = 500,
-        bufferForPlaybackAfterRebufferMs = 1_000,
+        minBufferMs = 15_000,
+        maxBufferMs = 30_000,
+        bufferForPlaybackMs = 1_000,
+        bufferForPlaybackAfterRebufferMs = 2_000,
     ),
     BALANCED(
-        minBufferMs = 5_000,
-        maxBufferMs = 20_000,
+        minBufferMs = 25_000,
+        maxBufferMs = 50_000,
         bufferForPlaybackMs = 1_500,
-        bufferForPlaybackAfterRebufferMs = 2_500,
+        bufferForPlaybackAfterRebufferMs = 3_000,
     ),
     UNSTABLE_NET(
-        minBufferMs = 15_000,
-        maxBufferMs = 45_000,
+        minBufferMs = 40_000,
+        maxBufferMs = 60_000,
         bufferForPlaybackMs = 3_000,
         bufferForPlaybackAfterRebufferMs = 5_000,
     );
