@@ -176,15 +176,19 @@ fun PlayerScreen(
         // Playback Status Overlay (Buffering / Reconnecting / Error)
         if (uiState.overlay == ActiveOverlay.None || uiState.overlay == ActiveOverlay.ZapBanner) {
             when (val status = uiState.playbackStatus) {
-                PlaybackStatus.Buffering -> {
-                    StatusPill(
-                        text = "Buffering ${uiState.currentChannel?.name ?: ""}...",
+                is PlaybackStatus.Buffering -> {
+                    BufferingOverlay(
+                        channelName = uiState.currentChannel?.name,
+                        isSlow = status.isSlow,
+                        onSkipNext = viewModel::zapNext,
                         modifier = Modifier.align(Alignment.Center),
                     )
                 }
                 is PlaybackStatus.Reconnecting -> {
-                    StatusPill(
-                        text = "Reconnecting (${status.attempt}/${status.maxAttempts})...",
+                    ReconnectingOverlay(
+                        attempt = status.attempt,
+                        maxAttempts = status.maxAttempts,
+                        onSkipNext = viewModel::zapNext,
                         modifier = Modifier.align(Alignment.Center),
                     )
                 }
@@ -192,8 +196,10 @@ fun PlayerScreen(
                     ErrorOverlay(
                         channelName = uiState.currentChannel?.name,
                         message = status.message,
+                        isLikelyDead = status.isLikelyDead,
                         onRetry = viewModel::retryPlayback,
                         onNextChannel = viewModel::zapNext,
+                        onHideAndNext = viewModel::hideCurrentAndZapNext,
                         onOpenChannels = viewModel::openDrawer,
                         modifier = Modifier.align(Alignment.Center),
                     )
@@ -285,20 +291,61 @@ fun PlayerScreen(
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun StatusPill(
-    text: String,
+private fun BufferingOverlay(
+    channelName: String?,
+    isSlow: Boolean,
+    onSkipNext: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Text(
-        text = text,
-        fontSize = 18.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurface,
+    Column(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xCC0B0F19))
-            .padding(horizontal = 24.dp, vertical = 14.dp),
-    )
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color(0xD90B0F19))
+            .padding(horizontal = 24.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = if (channelName.isNullOrBlank()) "Buffering..." else "Buffering $channelName...",
+            fontSize = 18.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        if (isSlow) {
+            Text(
+                text = "Taking longer than usual — press CH+ or Skip",
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            CompactTvButton(label = "Skip to Next Channel →", onClick = onSkipNext)
+        }
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun ReconnectingOverlay(
+    attempt: Int,
+    maxAttempts: Int,
+    onSkipNext: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color(0xD90B0F19))
+            .padding(horizontal = 24.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = "Reconnecting ($attempt/$maxAttempts)...",
+            fontSize = 18.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        CompactTvButton(label = "Skip to Next Channel →", onClick = onSkipNext)
+    }
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -306,13 +353,15 @@ private fun StatusPill(
 private fun ErrorOverlay(
     channelName: String?,
     message: String,
+    isLikelyDead: Boolean,
     onRetry: () -> Unit,
     onNextChannel: () -> Unit,
+    onHideAndNext: () -> Unit,
     onOpenChannels: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val retryFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { retryFocus.requestFocus() } }
+    val primaryFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { primaryFocus.requestFocus() } }
 
     Column(
         modifier = modifier
@@ -337,11 +386,19 @@ private fun ErrorOverlay(
         )
         Spacer(modifier = Modifier.height(4.dp))
         CompactTvButton(
+            label = "Next Channel →",
+            onClick = onNextChannel,
+            modifier = if (isLikelyDead) Modifier.focusRequester(primaryFocus) else Modifier,
+        )
+        CompactTvButton(
+            label = "Hide Dead Channel & Next",
+            onClick = onHideAndNext,
+        )
+        CompactTvButton(
             label = "Retry Stream",
             onClick = onRetry,
-            modifier = Modifier.focusRequester(retryFocus),
+            modifier = if (!isLikelyDead) Modifier.focusRequester(primaryFocus) else Modifier,
         )
-        CompactTvButton(label = "Next Channel", onClick = onNextChannel)
         CompactTvButton(label = "Open Channel List", onClick = onOpenChannels)
     }
 }

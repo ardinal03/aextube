@@ -14,8 +14,11 @@ data class StreamMediaInfo(
 
 sealed interface PlaybackStatus {
     data object Idle : PlaybackStatus
-    data object Buffering : PlaybackStatus
+    data class Buffering(val isSlow: Boolean = false) : PlaybackStatus
     data object Playing : PlaybackStatus
     data class Reconnecting(val attempt: Int, val maxAttempts: Int) : PlaybackStatus
-    data class Error(val message: String) : PlaybackStatus
+    data class Error(
+        val message: String,
+        val isLikelyDead: Boolean = false,
+    ) : PlaybackStatus
 }

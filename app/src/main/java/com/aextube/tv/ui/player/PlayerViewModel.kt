@@ -337,6 +337,28 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
+    fun hideCurrentAndZapNext() {
+        val current = _uiState.value.currentChannel ?: return
+        val channels = _uiState.value.allVisibleChannels
+        val currentIdx = channels.indexOfFirst { it.id == current.id }
+        val nextChannel = channels
+            .filter { it.id != current.id }
+            .let { remaining ->
+                if (remaining.isEmpty()) null
+                else remaining[currentIdx.coerceAtLeast(0) % remaining.size]
+            }
+
+        viewModelScope.launch {
+            playlistRepository.hideChannel(current.id)
+            showToast("Hidden dead channel: ${current.name}")
+            if (nextChannel != null) {
+                tuneChannel(nextChannel, showBanner = true)
+            } else {
+                _uiState.update { it.copy(overlay = ActiveOverlay.ChannelDrawer) }
+            }
+        }
+    }
+
     fun importPlaylistFromUrl(name: String, url: String) {
         if (_uiState.value.importState is ImportUiState.Importing) return
         viewModelScope.launch {

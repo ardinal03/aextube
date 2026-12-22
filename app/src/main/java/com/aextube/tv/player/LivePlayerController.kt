@@ -31,6 +31,7 @@ class LivePlayerController @Inject constructor(
     private var controllerScope: CoroutineScope? = null
     private var activeChannel: ChannelEntity? = null
     private var activeBufferProfile: BufferProfile = BufferProfile.BALANCED
+    private var hasPlayedCurrentChannel: Boolean = false
 
     private val _exoPlayer = MutableStateFlow<ExoPlayer?>(null)
     val exoPlayer: StateFlow<ExoPlayer?> = _exoPlayer.asStateFlow()
@@ -55,13 +56,14 @@ class LivePlayerController @Inject constructor(
             when (playbackState) {
                 Player.STATE_BUFFERING -> {
                     if (_status.value !is PlaybackStatus.Reconnecting) {
-                        _status.value = PlaybackStatus.Buffering
+                        _status.value = PlaybackStatus.Buffering(isSlow = false)
                     }
                     startBufferingWatchdog()
                 }
                 Player.STATE_READY -> {
                     bufferingWatchdogJob?.cancel()
-                    reconnectPolicy.reset()
+                    hasPlayedCurrentChannel = true
+                    reconnectPolicy.reset(hasPlayedSuccessfully = true)
                     reconnectJob?.cancel()
                     _status.value = PlaybackStatus.Playing
                 }
@@ -93,7 +95,7 @@ class LivePlayerController @Inject constructor(
             val player = _exoPlayer.value ?: return
             when (ReconnectPolicy.classify(error)) {
                 PlaybackErrorKind.BEHIND_LIVE_WINDOW -> {
-                    _status.value = PlaybackStatus.Buffering
+                    _status.value = PlaybackStatus.Buffering(isSlow = false)
                     player.seekToDefaultPosition()
                     player.prepare()
                     startBufferingWatchdog()
@@ -103,7 +105,10 @@ class LivePlayerController @Inject constructor(
                 }
                 PlaybackErrorKind.FATAL -> {
                     reconnectJob?.cancel()
-                    _status.value = PlaybackStatus.Error(ReconnectPolicy.friendlyMessage(error))
+                    _status.value = PlaybackStatus.Error(
+                        message = ReconnectPolicy.friendlyMessage(error),
+                        isLikelyDead = true,
+                    )
                 }
             }
         }
@@ -118,13 +123,14 @@ class LivePlayerController @Inject constructor(
     @OptIn(UnstableApi::class)
     fun play(channel: ChannelEntity) {
         activeChannel = channel
+        hasPlayedCurrentChannel = false
         reconnectJob?.cancel()
         bufferingWatchdogJob?.cancel()
-        reconnectPolicy.reset()
+        reconnectPolicy.reset(hasPlayedSuccessfully = false)
         _mediaInfo.value = StreamMediaInfo()
         _audioTracks.value = emptyList()
         _subtitleTracks.value = emptyList()
-        _status.value = PlaybackStatus.Buffering
+        _status.value = PlaybackStatus.Buffering(isSlow = false)
 
         val player = ensurePlayer()
         try {
@@ -136,7 +142,10 @@ class LivePlayerController @Inject constructor(
             startBufferingWatchdog()
         } catch (e: Exception) {
             Log.e(TAG, "Failed to start channel ${channel.name}", e)
-            _status.value = PlaybackStatus.Error(e.message ?: "Unable to initialize stream")
+            _status.value = PlaybackStatus.Error(
+                message = e.message ?: "Unable to initialize stream",
+                isLikelyDead = true,
+            )
         }
     }
 
@@ -223,13 +232,28 @@ class LivePlayerController @Inject constructor(
     private fun startBufferingWatchdog() {
         val scope = controllerScope ?: return
         bufferingWatchdogJob?.cancel()
+        val totalTimeoutMs = if (hasPlayedCurrentChannel) {
+            MID_PLAYBACK_BUFFER_TIMEOUT_MS
+        } else {
+            INITIAL_TUNE_BUFFER_TIMEOUT_MS
+        }
+
         bufferingWatchdogJob = scope.launch {
-            delay(BUFFERING_TIMEOUT_MS)
+            delay(SLOW_BUFFER_HINT_MS)
+            val playerAfterHint = _exoPlayer.value ?: return@launch
+            if (playerAfterHint.playbackState == Player.STATE_BUFFERING &&
+                playerAfterHint.playWhenReady &&
+                _status.value is PlaybackStatus.Buffering
+            ) {
+                _status.value = PlaybackStatus.Buffering(isSlow = true)
+            }
+
+            delay((totalTimeoutMs - SLOW_BUFFER_HINT_MS).coerceAtLeast(1_000L))
             val player = _exoPlayer.value ?: return@launch
             if (player.playbackState == Player.STATE_BUFFERING && player.playWhenReady) {
                 Log.w(TAG, "Buffering watchdog triggered for ${activeChannel?.name}")
                 player.stop()
-                scheduleReconnect("Stream timed out (server slow or offline)")
+                scheduleReconnect("Server too slow or channel offline")
             }
         }
     }
@@ -238,13 +262,15 @@ class LivePlayerController @Inject constructor(
     private fun scheduleReconnect(fallbackMessage: String) {
         val channel = activeChannel ?: return
         val scope = controllerScope
+        val isLikelyDead = !hasPlayedCurrentChannel
         if (scope == null) {
-            _status.value = PlaybackStatus.Error(fallbackMessage)
+            _status.value = PlaybackStatus.Error(fallbackMessage, isLikelyDead = isLikelyDead)
             return
         }
+        reconnectPolicy.configureForChannelState(hasPlayedCurrentChannel)
         val delayMs = reconnectPolicy.nextDelayMs()
         if (delayMs == null) {
-            _status.value = PlaybackStatus.Error(fallbackMessage)
+            _status.value = PlaybackStatus.Error(fallbackMessage, isLikelyDead = isLikelyDead)
             return
         }
 
@@ -262,7 +288,10 @@ class LivePlayerController @Inject constructor(
                 player.playWhenReady = true
                 startBufferingWatchdog()
             } catch (e: Exception) {
-                _status.value = PlaybackStatus.Error(e.message ?: fallbackMessage)
+                _status.value = PlaybackStatus.Error(
+                    message = e.message ?: fallbackMessage,
+                    isLikelyDead = isLikelyDead,
+                )
             }
         }
     }
@@ -348,6 +377,8 @@ class LivePlayerController @Inject constructor(
 
     companion object {
         private const val TAG = "LivePlayerController"
-        private const val BUFFERING_TIMEOUT_MS = 15_000L
+        private const val SLOW_BUFFER_HINT_MS = 3_500L
+        private const val INITIAL_TUNE_BUFFER_TIMEOUT_MS = 10_000L
+        private const val MID_PLAYBACK_BUFFER_TIMEOUT_MS = 15_000L
     }
 }
