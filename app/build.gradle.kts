@@ -119,6 +119,7 @@ dependencies {
     // Networking, Logos, LAN Server & QR
     implementation(libs.okhttp)
     implementation(libs.coil.compose)
+    implementation(libs.coil.svg)
     implementation(libs.nanohttpd)
     implementation(libs.zxing.core)
 

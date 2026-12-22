@@ -5,6 +5,7 @@ import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import coil.ImageLoader
 import coil.ImageLoaderFactory
+import coil.decode.SvgDecoder
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import dagger.hilt.android.HiltAndroidApp
@@ -25,10 +26,25 @@ class AexTubeApplication : Application(), Configuration.Provider, ImageLoaderFac
             .setWorkerFactory(workerFactory)
             .build()
 
-    // Strict low-RAM Coil cache cap for 1GB-2GB legacy STBs
-    override fun newImageLoader(): ImageLoader =
-        ImageLoader.Builder(this)
-            .okHttpClient(okHttpClient)
+    // Strict low-RAM Coil cache cap + SVG support + proper User-Agent for Wikimedia/CDN logos
+    override fun newImageLoader(): ImageLoader {
+        val logoHttpClient = okHttpClient.newBuilder()
+            .addInterceptor { chain ->
+                val req = chain.request().newBuilder()
+                    .header(
+                        "User-Agent",
+                        "Mozilla/5.0 (Linux; Android 11; Android TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 AEXTube/1.0",
+                    )
+                    .build()
+                chain.proceed(req)
+            }
+            .build()
+
+        return ImageLoader.Builder(this)
+            .okHttpClient(logoHttpClient)
+            .components {
+                add(SvgDecoder.Factory())
+            }
             .memoryCache {
                 MemoryCache.Builder(this)
                     .maxSizePercent(0.12)
@@ -42,4 +58,5 @@ class AexTubeApplication : Application(), Configuration.Provider, ImageLoaderFac
             }
             .crossfade(false)
             .build()
+    }
 }

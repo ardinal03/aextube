@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -33,8 +32,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -42,10 +39,9 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
 import com.aextube.tv.data.db.ChannelEntity
 import com.aextube.tv.data.db.ChannelGroupEntity
+import com.aextube.tv.ui.components.ChannelLogo
 import com.aextube.tv.ui.components.TvFocusCard
 
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -220,7 +216,6 @@ fun ChannelDrawer(
                     )
                 }
             } else {
-                val context = LocalContext.current
                 LazyColumn(
                     state = channelListState,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -263,21 +258,12 @@ fun ChannelDrawer(
                                     modifier = Modifier.width(42.dp),
                                 )
 
-                                if (!channel.logoUrl.isNullOrBlank()) {
-                                    AsyncImage(
-                                        model = ImageRequest.Builder(context)
-                                            .data(channel.logoUrl)
-                                            .size(72, 72)
-                                            .build(),
-                                        contentDescription = channel.name,
-                                        contentScale = ContentScale.Fit,
-                                        modifier = Modifier
-                                            .size(34.dp)
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(Color(0x22FFFFFF)),
-                                    )
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                }
+                                ChannelLogo(
+                                    channelName = channel.name,
+                                    logoUrl = channel.logoUrl,
+                                    size = 34.dp,
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
 
                                 Text(
                                     text = if (channel.id in lockedChannelIds) "🔒 ${channel.name}" else channel.name,
