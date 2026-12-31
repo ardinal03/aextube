@@ -1,10 +1,10 @@
-AEXTube is a standalone, 100% client-only, API-free Android TV IPTV player engineered for Android TV, Google TV, and low-RAM legacy Android Set-Top Boxes (HG680P, B860H, Android 6.0+).
+AEXTube is a standalone, 100% client-only Android TV IPTV player built for Android TV, Google TV, and 1 GB RAM legacy Set-Top Boxes (HG680P, B860H, Android 6.0+).
 
-Zero accounts, zero ads, zero telemetry, zero Xtream/Stalker backend dependencies, and zero pre-installed channels — everything runs locally in Room SQLite on your TV or STB.
+No accounts, no ads, no telemetry, no external IPTV panel APIs, and no pre-installed channels. Everything stays local in Room SQLite on your TV or STB.
 
 Key Features:
-- Zero-Blocker TV Remote UX: 1-press OK Channel Drawer with focus auto-preview, fast DPAD_UP/DOWN zapping (220ms debounce), DPAD_LEFT Quick Recall, DPAD_RIGHT icon-first OSD dock, and 0-9 numeric direct zapping.
-- Hybrid Playlist Hub: Browse curated & live-synced public FTA playlists (iptv-org Featured, Countries, Categories) or add custom catalog.json repos with 1-click install and removal.
-- Companion LAN QR Upload & USB Import: Scan a QR code from your phone to upload .m3u/.m3u8 playlists, .xml/.xml.gz EPG guides, or paste URLs over local Wi-Fi — plus SAF & legacy USB storage import.
-- Anti-Micro-Buffer Media3 + FFmpeg Engine: AndroidX Media3 ExoPlayer + Jellyfin FFmpeg Audio Decoder, Smart HLS parser (fixes inflated Wowza targetDuration stalls), ClearKey & Widevine DRM, custom HTTP headers, fast-fail error handling, and 2-second dead-channel auto-skip.
-- Online Dead-Channel Scanner & Everyday STB Tools: Concurrent 5-worker health scanner, 3-hour XMLTV EPG Grid + Now/Next banner, Sleep Timer (15-120m), Parental Control 4-digit PIN (salted SHA-256), Auto-Boot, and Auto-Resume last channel.
+- Couch-First TV Remote UX: 1-press OK Channel Drawer with focus auto-preview, fast DPAD_UP/DOWN zapping (220ms debounce), DPAD_LEFT Quick Recall, DPAD_RIGHT icon-first OSD dock, 0-9 direct channel jump, plus GUIDE, SEARCH, and INFO keys.
+- Hybrid Playlist Hub: Browse public FTA playlists (iptv-org Featured, Countries, Categories) or add custom static catalog.json repos with 1-click install and removal.
+- Companion LAN QR Upload & USB Import: Scan a QR code from your phone to upload .m3u/.m3u8 playlists, .xml/.xml.gz EPG guides, or paste URLs over local Wi-Fi, plus SAF and legacy USB storage import.
+- Media3 1.9 + FFmpeg Engine: AndroidX Media3 ExoPlayer + Jellyfin FFmpeg Audio Decoder, Smart HLS parser (fixes inflated Wowza targetDuration stalls), ClearKey & Widevine DRM, custom HTTP headers, fast-fail error handling, and 2-second dead-channel auto-skip.
+- Dead-Channel Scanner & Everyday STB Tools: Concurrent 5-worker health scanner, 3-hour XMLTV EPG Grid + Now/Next banner, Sleep Timer (15-120m), Parental Control 4-digit PIN (salted SHA-256), opt-in Auto-Boot, and Auto-Resume last channel.
