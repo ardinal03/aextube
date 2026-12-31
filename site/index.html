@@ -59,7 +59,16 @@
   <div class="ambient-canvas" aria-hidden="true">
     <span class="ambient-orb orb-1"></span>
     <span class="ambient-orb orb-2"></span>
+    <span class="ambient-orb orb-3"></span>
+    <span class="ambient-cursor" id="ambient-cursor"></span>
     <div class="bg-dot-grid"></div>
+    <svg class="bg-geometric" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" fill="none">
+      <g stroke="rgba(148, 163, 184, 0.1)" stroke-width="1">
+        <circle cx="1060" cy="420" r="210" />
+        <circle class="geo-ring-spin" cx="1060" cy="420" r="325" stroke-dasharray="5 9" stroke="rgba(79, 140, 255, 0.16)" />
+        <circle cx="1060" cy="420" r="450" stroke="rgba(148, 163, 184, 0.06)" />
+      </g>
+    </svg>
   </div>
   <a class="skip-link" href="#main-content">Skip to main content</a>
 
@@ -147,7 +156,7 @@
     <!-- Interactive Remote D-Pad Keymap Explorer -->
     <section class="section" id="remote">
       <div class="container">
-        <div class="section-head">
+        <div class="section-head" data-reveal>
           <span class="section-kicker">10-FOOT COUCH CONTROL</span>
           <h2>Remote D-Pad Keymap Explorer</h2>
           <p>
@@ -207,7 +216,7 @@
     <!-- Interactive STB / TV ABI Picker -->
     <section class="section section-alt" id="abi-picker">
       <div class="container">
-        <div class="section-head">
+        <div class="section-head" data-reveal>
           <span class="section-kicker">MULTI-ABI RELEASE SPLITS</span>
           <h2>STB &amp; Android TV ABI Picker</h2>
           <p>
@@ -251,7 +260,7 @@
     <!-- Features -->
     <section class="section" id="features">
       <div class="container">
-        <div class="section-head">
+        <div class="section-head" data-reveal>
           <span class="section-kicker">WHAT SHIPS IN v1.0.0</span>
           <h2>Fast to Load, Hard to Freeze</h2>
           <p>Everything needed to run legal M3U playlists and XMLTV guides smoothly on modest hardware.</p>
@@ -323,7 +332,7 @@
     <!-- Privacy -->
     <section class="section section-alt" id="privacy">
       <div class="container">
-        <div class="section-head">
+        <div class="section-head" data-reveal>
           <span class="section-kicker">PERMISSIONS &amp; BOUNDARIES</span>
           <h2>Client-Only by Default</h2>
           <p>
@@ -363,7 +372,7 @@
     <!-- AEX Ecosystem -->
     <section class="section" id="ecosystem">
       <div class="container">
-        <div class="section-head">
+        <div class="section-head" data-reveal>
           <span class="section-kicker">AEX ECOSYSTEM</span>
           <h2>More Local-First Tools by ardinal03</h2>
           <p>Small, focused utilities for Ubuntu GNOME and Android that stay off the cloud and out of your way.</p>
@@ -406,16 +415,28 @@
   </main>
 
   <footer class="site-footer">
-    <div class="container footer-inner">
-      <div class="footer-brand">
-        <img src="assets/favicon.svg" alt="" width="24" height="24" />
-        <span><strong>AEXTube</strong> · GPL-3.0 · Copyright (c) 2026 <a class="inline-link" href="https://github.com/ardinal03" target="_blank" rel="noopener">ardinal03</a> (AEX Ecosystem)</span>
+    <div class="container">
+      <div class="footer-cta" data-reveal>
+        <span class="section-kicker">GET AEXTUBE v1.0.0</span>
+        <h2>Ready for a faster living-room TV?</h2>
+        <p>Free, GPL-3.0 open source, and 100% client-only. Grab the matching APK for your TV or 1 GB RAM STB.</p>
+        <div class="footer-cta-actions">
+          <a class="btn btn-primary" href="https://github.com/ardinal03/aextube/releases/latest" target="_blank" rel="noopener">Download APK</a>
+          <a class="btn btn-secondary" href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/ardinal03/aextube" target="_blank" rel="noopener">Track with Obtainium</a>
+          <a class="btn btn-ghost" href="https://github.com/ardinal03/aextube" target="_blank" rel="noopener">View on GitHub</a>
+        </div>
       </div>
-      <div class="footer-links">
-        <a href="https://github.com/ardinal03/aextube" target="_blank" rel="noopener">GitHub</a>
-        <a href="https://github.com/ardinal03/aextube/releases" target="_blank" rel="noopener">Releases</a>
-        <a href="https://github.com/ardinal03/aextube/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
-        <a href="https://github.com/ardinal03/aextube/blob/main/SECURITY.md" target="_blank" rel="noopener">Security</a>
+      <div class="footer-inner">
+        <div class="footer-brand">
+          <img src="assets/favicon.svg" alt="" width="24" height="24" />
+          <span><strong>AEXTube</strong> · GPL-3.0 · Copyright (c) 2026 <a class="inline-link" href="https://github.com/ardinal03" target="_blank" rel="noopener">ardinal03</a> (AEX Ecosystem)</span>
+        </div>
+        <div class="footer-links">
+          <a href="https://github.com/ardinal03/aextube" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://github.com/ardinal03/aextube/releases" target="_blank" rel="noopener">Releases</a>
+          <a href="https://github.com/ardinal03/aextube/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
+          <a href="https://github.com/ardinal03/aextube/blob/main/SECURITY.md" target="_blank" rel="noopener">Security</a>
+        </div>
       </div>
     </div>
   </footer>
