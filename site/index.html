@@ -3,16 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AEXTube v1.0.0 — 6 MB Client-Only IPTV Player for Android TV &amp; 1 GB STBs</title>
+  <title>AEXTube — 6 MB Client-Only IPTV Player for Android TV &amp; 1 GB STBs</title>
   <meta
     name="description"
     content="A 6 MB client-only IPTV player built for Android TV, Google TV, and 1 GB RAM legacy Set-Top Boxes (HG680P, B860H). Phone LAN QR upload, Smart HLS parser, Media3 + FFmpeg audio, and 5-worker dead-channel scanner."
   />
-  <meta name="theme-color" content="#070a10" />
+  <meta
+    name="keywords"
+    content="iptv, android-tv, google-tv, set-top-box, stb, hg680p, b860h, m3u, xmltv, media3, ffmpeg, kotlin, aextube, aex-ecosystem"
+  />
+  <meta name="theme-color" content="#08080f" />
   <link rel="canonical" href="https://ardinal03.github.io/aextube/" />
 
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="AEXTube v1.0.0 — Client-Only IPTV Player for Android TV &amp; 1 GB STBs" />
+  <meta property="og:title" content="AEXTube — Client-Only IPTV Player for Android TV &amp; 1 GB STBs" />
   <meta
     property="og:description"
     content="6 MB Android TV APK with phone LAN QR playlist upload, Smart HLS Wowza fix, Media3 + FFmpeg audio, and automatic dead-channel skipping. Zero ads, zero accounts."
@@ -23,7 +27,7 @@
   <meta property="og:image:height" content="640" />
 
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="AEXTube v1.0.0 — by ardinal03" />
+  <meta name="twitter:title" content="AEXTube — 6 MB IPTV Player for Android TV" />
   <meta
     name="twitter:description"
     content="6 MB client-only IPTV player for Android TV and 1 GB RAM living-room STBs."
@@ -35,17 +39,16 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=2" />
+  <link rel="stylesheet" href="styles.css?v=3" />
 
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "AEXTube",
-    "softwareVersion": "1.0.0",
     "operatingSystem": "Android TV 6.0+ (API 23+)",
     "applicationCategory": "MultimediaApplication",
     "license": "https://www.gnu.org/licenses/gpl-3.0.en.html",
@@ -63,90 +66,129 @@
     <span class="ambient-cursor" id="ambient-cursor"></span>
     <div class="bg-dot-grid"></div>
     <svg class="bg-geometric" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" fill="none">
-      <g stroke="rgba(148, 163, 184, 0.1)" stroke-width="1">
-        <circle cx="1060" cy="420" r="210" />
-        <circle class="geo-ring-spin" cx="1060" cy="420" r="325" stroke-dasharray="5 9" stroke="rgba(79, 140, 255, 0.16)" />
-        <circle cx="1060" cy="420" r="450" stroke="rgba(148, 163, 184, 0.06)" />
+      <g stroke="rgba(165, 170, 210, 0.1)" stroke-width="1">
+        <circle cx="1050" cy="430" r="210" />
+        <circle class="geo-ring-spin" cx="1050" cy="430" r="325" stroke-dasharray="5 9" stroke="rgba(167, 139, 250, 0.18)" />
+        <circle cx="1050" cy="430" r="450" stroke="rgba(165, 170, 210, 0.06)" />
+        <line x1="0" y1="760" x2="1440" y2="140" stroke="rgba(165, 170, 210, 0.05)" />
+      </g>
+      <g stroke="rgba(167, 139, 250, 0.26)" stroke-width="1.2" stroke-linecap="round">
+        <path d="M112 162v12M106 168h12" />
+        <path d="M336 610v12M330 616h12" />
+        <path d="M784 162v12M778 168h12" />
+        <path d="M1232 274v12M1226 280h12" />
+        <path d="M1008 722v12M1002 728h12" />
+      </g>
+      <g fill="rgba(167, 139, 250, 0.22)">
+        <rect x="668" y="388" width="5" height="5" transform="rotate(45 670.5 390.5)" />
+        <rect x="220" y="388" width="5" height="5" transform="rotate(45 222.5 390.5)" />
+        <rect x="1340" y="612" width="5" height="5" transform="rotate(45 1342.5 614.5)" />
       </g>
     </svg>
   </div>
   <a class="skip-link" href="#main-content">Skip to main content</a>
 
+  <!-- Sticky Glass Top Navigation -->
   <header class="site-header">
     <div class="container nav-inner">
       <a href="#" class="brand" aria-label="AEXTube Home">
         <img src="assets/favicon.svg" alt="" class="brand-icon" width="34" height="34" />
-        <span class="brand-name">AEXTube <span class="brand-by">by AEX</span></span>
+        <span class="brand-name">AEXTube</span>
       </a>
 
       <nav class="nav-links" id="nav-links" aria-label="Primary">
         <a href="#remote">Remote Keymap</a>
-        <a href="#abi-picker">ABI Picker</a>
-        <a href="#features">Highlights</a>
-        <a href="#privacy">Privacy</a>
-        <a href="#ecosystem">Ecosystem</a>
+        <a href="#download">Pick Your APK</a>
+        <a href="#workflow">How It Works</a>
+        <a href="https://github.com/ardinal03/aextube" target="_blank" rel="noopener">GitHub</a>
       </nav>
 
-      <div class="nav-actions">
-        <a class="btn btn-sm btn-primary" href="https://github.com/ardinal03/aextube/releases/latest" target="_blank" rel="noopener">Download v1.0.0</a>
-        <button type="button" class="menu-toggle" id="menu-toggle" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="nav-links">
-          <span class="menu-bar" aria-hidden="true"></span>
-          <span class="menu-bar" aria-hidden="true"></span>
-          <span class="menu-bar" aria-hidden="true"></span>
-        </button>
-      </div>
+      <button
+        type="button"
+        class="menu-toggle"
+        id="menu-toggle"
+        aria-label="Toggle navigation menu"
+        aria-expanded="false"
+        aria-controls="nav-links"
+      >
+        <span class="menu-bar" aria-hidden="true"></span>
+        <span class="menu-bar" aria-hidden="true"></span>
+        <span class="menu-bar" aria-hidden="true"></span>
+      </button>
     </div>
   </header>
 
   <main id="main-content">
-    <section class="hero">
+    <!-- Hero -->
+    <section class="hero" aria-labelledby="hero-title">
       <div class="container hero-grid">
         <div class="hero-copy">
-          <div class="eyebrow">
-            <span class="eyebrow-dot"></span>
-            <span>AEX ECOSYSTEM · v1.0.0 · ANDROID TV 6.0+ (API 23+) · ~6 MB APK</span>
-          </div>
-          <h1>A 6 MB IPTV Player<br /><span class="accent">Made for Real STBs.</span></h1>
-          <p class="hero-lead">
-            Built for Android TV, Google TV, and 1 GB RAM living-room boxes like the
-            <strong>HG680P</strong> and <strong>ZTE B860H</strong>. Scan a QR code from your phone
-            to load playlists over local Wi-Fi, skip dead streams automatically, and watch TV with
-            zero ads, zero accounts, and zero pre-installed channels.
+          <h1 id="hero-title" class="hero-title">
+            A 6 MB player for
+            <span class="device-rotator" id="device-rotator">
+              <span class="rotator-item is-active">Android TV</span>
+              <span class="rotator-item" aria-hidden="true">legacy STBs</span>
+            </span>
+            that <span class="text-gradient">just plays.</span>
+          </h1>
+
+          <p class="hero-subtitle">
+            Scan a QR code from your phone to load playlists over home Wi-Fi, skip dead streams automatically, and watch live TV on 1 GB RAM boxes like the HG680P and ZTE B860H—no ads, no accounts, no preloaded channels.
           </p>
 
-          <div class="hero-cta">
-            <a class="btn btn-primary" href="https://github.com/ardinal03/aextube/releases/latest" target="_blank" rel="noopener">Download APK</a>
-            <a class="btn btn-secondary" href="#abi-picker">Pick Your ABI</a>
-            <a class="btn btn-ghost" href="https://github.com/ardinal03/aextube" target="_blank" rel="noopener">View on GitHub</a>
-          </div>
-
-          <div class="hero-stats">
-            <div class="stat">
-              <span class="stat-val">~5.6 MB</span>
-              <span class="stat-label">32-bit STB APK</span>
-            </div>
-            <div class="stat">
-              <span class="stat-val">API 23+</span>
-              <span class="stat-label">Android 6.0+ TV</span>
-            </div>
-            <div class="stat">
-              <span class="stat-val">Media3 1.9</span>
-              <span class="stat-label">+ FFmpeg Audio</span>
-            </div>
-            <div class="stat">
-              <span class="stat-val">GPL-3.0</span>
-              <span class="stat-label">Open Source</span>
-            </div>
+          <div class="hero-actions">
+            <a
+              class="btn btn-primary"
+              href="https://github.com/ardinal03/aextube/releases/latest"
+              target="_blank"
+              rel="noopener"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16" />
+              </svg>
+              <span>Download APK</span>
+            </a>
+            <a
+              class="btn btn-secondary"
+              href="https://github.com/ardinal03/aextube"
+              target="_blank"
+              rel="noopener"
+            >
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.09 3.29 9.4 7.86 10.92.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.12 3.05.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
+              </svg>
+              <span>View on GitHub</span>
+            </a>
           </div>
         </div>
 
         <div class="hero-visual">
-          <div class="preview-frame">
-            <img src="assets/og-preview.png" alt="AEXTube Android TV Player Overview" width="640" height="320" />
-            <div class="preview-caption">
-              <span class="mono">com.aextube.tv</span>
-              <span>·</span>
-              <span class="mono">100% Client-Only · Room SQLite</span>
+          <div class="hero-stage" id="hero-stage">
+            <div class="hero-stage-glow" aria-hidden="true"></div>
+            <div class="hero-stage-plane">
+              <div class="emblem-showcase">
+                <span class="emblem-ring emblem-ring--outer" aria-hidden="true"></span>
+                <span class="emblem-ring emblem-ring--inner" aria-hidden="true"></span>
+                <span class="device-float">
+                  <span class="emblem-frame">
+                    <svg class="tv-svg" viewBox="0 0 108 108" fill="none" role="img" aria-label="AEXTube television emblem">
+                      <defs>
+                        <linearGradient id="tvEdge" x1="14" y1="24" x2="94" y2="80" gradientUnits="userSpaceOnUse">
+                          <stop offset="0%" stop-color="#c4b5fd" />
+                          <stop offset="100%" stop-color="#6366f1" />
+                        </linearGradient>
+                        <linearGradient id="tvPlay" x1="42" y1="38" x2="70" y2="64" gradientUnits="userSpaceOnUse">
+                          <stop offset="0%" stop-color="#e0d9ff" />
+                          <stop offset="100%" stop-color="#a78bfa" />
+                        </linearGradient>
+                      </defs>
+                      <rect x="14" y="24" width="80" height="54" rx="12" fill="#0e0d1b" stroke="url(#tvEdge)" stroke-width="3" />
+                      <path class="tv-play" d="M46 39.5 71 51 46 62.5Z" fill="url(#tvPlay)" />
+                      <rect x="38" y="85" width="32" height="5" rx="2.5" fill="url(#tvEdge)" />
+                    </svg>
+                  </span>
+                </span>
+              </div>
             </div>
           </div>
         </div>
@@ -154,293 +196,379 @@
     </section>
 
     <!-- Interactive Remote D-Pad Keymap Explorer -->
-    <section class="section" id="remote">
+    <section class="remote-section" id="remote" aria-labelledby="remote-title">
       <div class="container">
         <div class="section-head" data-reveal>
-          <span class="section-kicker">10-FOOT COUCH CONTROL</span>
-          <h2>Remote D-Pad Keymap Explorer</h2>
-          <p>
-            Click any button on the remote below (or use your keyboard arrow keys while focused) to
-            inspect the exact handlers wired in <code>PlayerScreen.kt</code>.
+          <p class="section-eyebrow">10-FOOT COUCH CONTROL</p>
+          <h2 id="remote-title" class="section-title">
+            Every remote button, <span class="text-gradient">explained.</span>
+          </h2>
+          <p class="section-subtitle">
+            Click any key on the remote below to see exactly what AEXTube does with it from your sofa.
           </p>
         </div>
 
-        <div class="remote-shell">
+        <div class="remote-shell" data-reveal>
           <div class="remote-pad" role="group" aria-label="TV Remote Keymap">
-            <div class="remote-top-row">
-              <button type="button" class="r-key r-pill" data-key="guide">GUIDE</button>
-              <button type="button" class="r-key r-pill" data-key="search">SEARCH</button>
-              <button type="button" class="r-key r-pill" data-key="info">INFO</button>
+            <div class="remote-row">
+              <button type="button" class="r-key r-key--wide" data-key="guide">GUIDE</button>
+              <button type="button" class="r-key r-key--wide" data-key="search">SEARCH</button>
+              <button type="button" class="r-key r-key--wide" data-key="info">INFO</button>
             </div>
 
             <div class="dpad-grid">
               <span></span>
-              <button type="button" class="r-key r-dir" data-key="up">UP / CH+</button>
+              <button type="button" class="r-key r-dir" data-key="up">UP</button>
               <span></span>
               <button type="button" class="r-key r-dir" data-key="left">LEFT</button>
               <button type="button" class="r-key r-ok active" data-key="ok">OK</button>
               <button type="button" class="r-key r-dir" data-key="right">RIGHT</button>
               <span></span>
-              <button type="button" class="r-key r-dir" data-key="down">DOWN / CH-</button>
+              <button type="button" class="r-key r-dir" data-key="down">DOWN</button>
               <span></span>
             </div>
 
-            <div class="remote-bottom-row">
-              <button type="button" class="r-key r-pill" data-key="back">BACK</button>
-              <button type="button" class="r-key r-pill" data-key="num">0 - 9</button>
+            <div class="remote-row remote-row--two">
+              <button type="button" class="r-key r-key--wide" data-key="back">BACK</button>
+              <button type="button" class="r-key r-key--wide" data-key="num">0 – 9</button>
             </div>
           </div>
 
           <div class="remote-readout">
-            <span class="readout-kicker mono" id="key-code">KEYCODE_DPAD_CENTER / KEYCODE_ENTER</span>
-            <h3 id="key-title">Open Channel Drawer</h3>
-            <p id="key-desc">
-              Opens the overlay channel list without stopping live video. Moving focus across groups
-              previews channels right away. When digits are typed first, OK jumps to that channel number immediately.
+            <span class="readout-kicker" id="key-code">KEYCODE_DPAD_CENTER / KEYCODE_ENTER</span>
+            <h3 class="readout-title" id="key-title">Open Channel Drawer</h3>
+            <p class="readout-desc" id="key-desc">
+              Opens the overlay channel list without stopping live video. Moving focus across groups previews channels right away. When digits are typed first, OK jumps to that channel number immediately.
             </p>
-            <div class="key-meta">
-              <div class="meta-box">
-                <span class="meta-label">Alternate TV Key</span>
-                <span class="meta-val mono" id="key-alt">ENTER / DPAD_CENTER</span>
+            <dl class="readout-meta">
+              <div>
+                <dt>Alternate TV key</dt>
+                <dd id="key-alt">ENTER / DPAD_CENTER</dd>
               </div>
-              <div class="meta-box">
-                <span class="meta-label">ViewModel Action</span>
-                <span class="meta-val mono" id="key-fn">viewModel.openDrawer()</span>
+              <div>
+                <dt>ViewModel action</dt>
+                <dd id="key-fn">viewModel.openDrawer()</dd>
               </div>
-            </div>
+            </dl>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Interactive STB / TV ABI Picker -->
-    <section class="section section-alt" id="abi-picker">
+    <!-- STB / TV ABI Picker -->
+    <section class="abi-section" id="download" aria-labelledby="abi-title">
       <div class="container">
         <div class="section-head" data-reveal>
-          <span class="section-kicker">MULTI-ABI RELEASE SPLITS</span>
-          <h2>STB &amp; Android TV ABI Picker</h2>
-          <p>
-            AEXTube builds split APKs so 1 GB RAM 32-bit STBs only carry the native FFmpeg libraries
-            they actually need. Pick your box to get the right APK and ADB install command.
+          <p class="section-eyebrow">PICK YOUR APK</p>
+          <h2 id="abi-title" class="section-title">
+            Right build for <span class="text-gradient">your box.</span>
+          </h2>
+          <p class="section-subtitle">
+            Split APKs keep 32-bit 1 GB STBs light by shipping only the native audio libraries they actually need.
           </p>
         </div>
 
-        <div class="abi-shell">
-          <div class="abi-tabs" role="tablist" aria-label="Device Architecture">
-            <button type="button" class="abi-btn active" data-abi="v7a" role="tab" aria-selected="true">Legacy 1 GB STB (HG680P / B860H)</button>
-            <button type="button" class="abi-btn" data-abi="v8a" role="tab" aria-selected="false">Modern 64-bit Android TV / Google TV</button>
-            <button type="button" class="abi-btn" data-abi="universal" role="tab" aria-selected="false">Not Sure / Universal</button>
+        <div class="abi-stage" data-reveal>
+          <div class="abi-bar">
+            <div class="abi-tabs" role="tablist" aria-label="Device architecture">
+              <button type="button" class="abi-tab is-active" data-abi="v7a" role="tab" aria-selected="true">Legacy 1 GB STB</button>
+              <button type="button" class="abi-tab" data-abi="v8a" role="tab" aria-selected="false">Modern 64-bit TV</button>
+              <button type="button" class="abi-tab" data-abi="universal" role="tab" aria-selected="false">Not sure</button>
+            </div>
           </div>
 
-          <div class="abi-card">
+          <div class="abi-body">
             <div class="abi-top">
-              <div>
-                <span class="card-tag" id="abi-tier">TIER 1 · 32-BIT ARM (ARMEABI-V7A)</span>
-                <h3 class="mono" id="abi-file">aextube-v1.0.0-armeabi-v7a.apk</h3>
+              <div class="abi-id">
+                <p class="abi-tier" id="abi-tier">32-BIT ARM · ARMEABI-V7A</p>
+                <h3 class="abi-file" id="abi-file">aextube-v1.0.0-armeabi-v7a.apk</h3>
               </div>
-              <span class="abi-size mono" id="abi-size">~5.6 MB</span>
+              <span class="abi-size" id="abi-size">~5.6 MB</span>
             </div>
-            <p id="abi-note">
-              Best pick for 1 GB RAM AOSP Android 6-10 STBs such as FiberHome HG680P and ZTE B860H.
-              Pairs R8 minification with RGB_565 Coil decoding and a 10% logo memory cache ceiling.
+
+            <p class="abi-note" id="abi-note">
+              Best pick for 1 GB RAM AOSP Android 6–10 STBs such as FiberHome HG680P and ZTE B860H. Pairs R8 minification with RGB_565 logo decoding and a 10% memory cache ceiling.
             </p>
-            <div class="code-box">
-              <button type="button" class="copy-btn" id="copy-adb-btn">Copy</button>
+
+            <div class="abi-code">
+              <div class="abi-code-head">
+                <span>ADB install</span>
+                <button type="button" class="copy-link" id="copy-adb-btn">Copy</button>
+              </div>
               <pre><code id="abi-cmd">adb install -r aextube-v1.0.0-armeabi-v7a.apk</code></pre>
             </div>
+
             <div class="abi-actions">
-              <a class="btn btn-primary btn-sm" href="https://github.com/ardinal03/aextube/releases/latest" target="_blank" rel="noopener">Open GitHub Releases</a>
-              <a class="btn btn-secondary btn-sm" href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/ardinal03/aextube" target="_blank" rel="noopener">Track with Obtainium</a>
+              <a class="btn btn-primary" href="https://github.com/ardinal03/aextube/releases/latest" target="_blank" rel="noopener">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16" />
+                </svg>
+                <span>Open GitHub Releases</span>
+              </a>
+              <a class="text-link" href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/ardinal03/aextube" target="_blank" rel="noopener">
+                Track updates with Obtainium &rarr;
+              </a>
             </div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Features -->
-    <section class="section" id="features">
+    <!-- Interactive 3-Node Workflow -->
+    <section class="arch-section" id="workflow" aria-labelledby="workflow-title">
       <div class="container">
         <div class="section-head" data-reveal>
-          <span class="section-kicker">WHAT SHIPS IN v1.0.0</span>
-          <h2>Fast to Load, Hard to Freeze</h2>
-          <p>Everything needed to run legal M3U playlists and XMLTV guides smoothly on modest hardware.</p>
-        </div>
-
-        <div class="feature-grid">
-          <article class="card">
-            <div class="card-tag">PHONE QR UPLOAD</div>
-            <h3>Companion LAN Server</h3>
-            <p>
-              Scan a QR code on the TV screen with your phone browser over home Wi-Fi to upload
-              <code>.m3u/.m3u8</code> playlists, <code>.xml/.xml.gz</code> guides, or paste URLs.
-              No typing URLs with a D-Pad.
-            </p>
-          </article>
-
-          <article class="card">
-            <div class="card-tag">OPT-IN HUB</div>
-            <h3>Hybrid Playlist Hub</h3>
-            <p>
-              Browse public FTA lists (<code>iptv-org</code> Featured, Countries, Categories) or add
-              your own static <code>catalog.json</code> repo. Channels enter Room SQLite only when you
-              click Install, and come off in one click.
-            </p>
-          </article>
-
-          <article class="card">
-            <div class="card-tag">PLAYBACK ENGINE</div>
-            <h3>Media3 1.9 + FFmpeg + Smart HLS</h3>
-            <p>
-              Hardware video decoding paired with Jellyfin FFmpeg Audio (AC3, EAC3, DTS, AAC, MP2/MP3),
-              <code>SmartHlsPlaylistParserFactory</code> to fix inflated Wowza targetDuration stalls,
-              ClearKey/Widevine DRM, and 2-second dead-channel auto-skip.
-            </p>
-          </article>
-
-          <article class="card">
-            <div class="card-tag">STREAM HYGIENE</div>
-            <h3>5-Worker Dead-Channel Scanner</h3>
-            <p>
-              Probes channels concurrently with cancellable OkHttp coroutines, auto-hides unreachable
-              streams without deleting your playlist, and lets you re-check hidden channels anytime.
-            </p>
-          </article>
-
-          <article class="card">
-            <div class="card-tag">1 GB RAM BUDGET</div>
-            <h3>Zero-Alloc XMLTV &amp; RGB_565 Cache</h3>
-            <p>
-              Streaming XMLTV parser with a <code>50 MB</code> GZIP-bomb cap, <code>RGB_565</code>
-              Coil logos capped at 10% RAM, and automatic <code>onTrimMemory</code> cleanup so low-RAM
-              STBs stay responsive.
-            </p>
-          </article>
-
-          <article class="card">
-            <div class="card-tag">LIVING ROOM TOOLS</div>
-            <h3>EPG Grid, Sleep Timer &amp; PIN</h3>
-            <p>
-              3-hour program guide + Now/Next banner, Sleep Timer (15-120m with 60s extend prompt),
-              salted SHA-256 4-digit Parental PIN, opt-in Auto-Boot, Auto-Resume, and ID/MS subtitle
-              preference.
-            </p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- Privacy -->
-    <section class="section section-alt" id="privacy">
-      <div class="container">
-        <div class="section-head" data-reveal>
-          <span class="section-kicker">PERMISSIONS &amp; BOUNDARIES</span>
-          <h2>Client-Only by Default</h2>
-          <p>
-            AEXTube is strictly a media player. It ships zero pre-installed channels, zero ads, and
-            zero analytics SDKs.
+          <p class="section-eyebrow">HOW IT WORKS</p>
+          <h2 id="workflow-title" class="section-title">
+            Phone to screen, <span class="text-gradient">without the typing.</span>
+          </h2>
+          <p class="section-subtitle">
+            Everything needed to run legal M3U playlists and XMLTV guides smoothly on modest hardware.
           </p>
         </div>
 
-        <div class="privacy-grid">
-          <div class="sec-item">
-            <h4>LAN-Only Upload Server</h4>
-            <p>
-              NanoHTTPD binds to private RFC1918 LAN addresses, requires a per-session QR bearer token,
-              caps uploads at <code>64 KB</code> JSON / <code>50 MB</code> playlist or EPG, and cleans
-              temporary files automatically.
-            </p>
+        <div class="arch-stage" data-reveal>
+          <div class="arch-topology" role="tablist" aria-label="AEXTube workflow">
+            <button
+              type="button"
+              class="arch-node is-selected"
+              role="tab"
+              data-stage-node="upload"
+              aria-selected="true"
+            >
+              <span class="node-icon node-icon--violet" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="7" y="2" width="10" height="20" rx="2.5" />
+                  <path d="M11 18h2" />
+                </svg>
+              </span>
+              <span class="node-copy">
+                <span class="node-title">Phone QR Upload</span>
+                <span class="node-sub">LAN Playlists &amp; EPG</span>
+              </span>
+            </button>
+
+            <div class="arch-link" aria-hidden="true">
+              <span class="link-track">
+                <span class="packet-dot"></span>
+                <span class="packet-dot packet-dot--return"></span>
+              </span>
+            </div>
+
+            <button
+              type="button"
+              class="arch-node"
+              role="tab"
+              data-stage-node="engine"
+              aria-selected="false"
+            >
+              <span class="node-icon node-icon--sky" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2.5" y="4" width="19" height="13" rx="2.5" />
+                  <path d="m10 8.5 5 2.5-5 2.5Z" />
+                  <path d="M8 21h8" />
+                </svg>
+              </span>
+              <span class="node-copy">
+                <span class="node-title">Playback Engine</span>
+                <span class="node-sub">Media3 · FFmpeg · HLS</span>
+              </span>
+            </button>
+
+            <div class="arch-link" aria-hidden="true">
+              <span class="link-track">
+                <span class="packet-dot"></span>
+                <span class="packet-dot packet-dot--return"></span>
+              </span>
+            </div>
+
+            <button
+              type="button"
+              class="arch-node"
+              role="tab"
+              data-stage-node="budget"
+              aria-selected="false"
+            >
+              <span class="node-icon node-icon--rose" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="4" y="4" width="16" height="16" rx="2.5" />
+                  <rect x="9" y="9" width="6" height="6" rx="1" />
+                  <path d="M9 1v3m6-3v3M9 20v3m6-3v3M20 9h3m-3 6h3M1 9h3m-3 6h3" />
+                </svg>
+              </span>
+              <span class="node-copy">
+                <span class="node-title">1 GB RAM Budget</span>
+                <span class="node-sub">Light on Low-End Boxes</span>
+              </span>
+            </button>
           </div>
-          <div class="sec-item">
-            <h4>Opt-In Auto-Boot</h4>
-            <p>
-              <code>BootReceiver</code> stays <code>android:enabled="false"</code> in
-              <code>AndroidManifest.xml</code> until you explicitly enable Auto-Boot in Settings.
-            </p>
-          </div>
-          <div class="sec-item">
-            <h4>Scoped Storage Fallback</h4>
-            <p>
-              Uses Storage Access Framework (SAF) on modern Android TV and limits
-              <code>READ_EXTERNAL_STORAGE</code> to <code>maxSdkVersion="32"</code> for legacy USB
-              flashdisk imports.
-            </p>
+
+          <div class="arch-detail" role="tabpanel">
+            <div class="arch-detail-copy">
+              <span class="detail-kicker" id="stage-detail-kicker">PHONE QR UPLOAD</span>
+              <h3 class="detail-title" id="stage-detail-title">Scan once, upload playlists from your phone browser</h3>
+              <p class="detail-desc" id="stage-detail-desc">
+                Scan the QR code on the TV screen over home Wi-Fi to upload M3U playlists or XMLTV guides, or paste a URL—no more typing links with a D-Pad.
+              </p>
+            </div>
+            <ul class="detail-highlights" id="stage-detail-highlights">
+              <li>Accepts .m3u, .m3u8, .xml, and .xml.gz files or pasted URLs</li>
+              <li>Opt-in Hybrid Playlist Hub for public free-to-air lists</li>
+              <li>Channels reach local storage only when you tap Install</li>
+            </ul>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- AEX Ecosystem -->
-    <section class="section" id="ecosystem">
+    <!-- 2x2 Privacy Cards -->
+    <section class="principles-section" id="privacy" aria-labelledby="privacy-title">
       <div class="container">
         <div class="section-head" data-reveal>
-          <span class="section-kicker"><a href="https://ardinal03.github.io/" target="_blank" rel="noopener">AEX ECOSYSTEM · ARDINAL03.GITHUB.IO</a></span>
-          <h2>More Local-First Tools by ardinal03</h2>
-          <p>Small, focused utilities for Android and Ubuntu GNOME that stay off the cloud and out of your way — headlined by <strong>Gekka</strong>.</p>
+          <p class="section-eyebrow">PERMISSIONS &amp; BOUNDARIES</p>
+          <h2 id="privacy-title" class="section-title">
+            A media player, <span class="text-gradient">and nothing else.</span>
+          </h2>
+          <p class="section-subtitle">
+            Zero pre-installed channels, zero ads, and zero analytics SDKs. Your playlists stay on your own network.
+          </p>
         </div>
 
-        <div class="eco-grid">
-          <a class="eco-card eco-featured" href="https://ardinal03.github.io/gekka/" target="_blank" rel="noopener">
-            <span class="card-tag card-tag-amber">FEATURED · KOTLIN + OPENGL</span>
-            <h3>Gekka</h3>
-            <p>100% offline film and digicam camera studio with 17 bundled 3D LUTs and 4K 60fps Live-LUT video for Galaxy flagships.</p>
-          </a>
-          <a class="eco-card" href="https://ardinal03.github.io/aexdeck/" target="_blank" rel="noopener">
-            <span class="card-tag">CONTROL DECK · GO + KOTLIN</span>
-            <h3>AEXDeck</h3>
-            <p>Turn a spare Android phone or tablet into a local Wi-Fi control deck for Ubuntu GNOME.</p>
-          </a>
-          <a class="eco-card" href="https://ardinal03.github.io/aexfan/" target="_blank" rel="noopener">
-            <span class="card-tag">LINUX THERMAL · PYTHON + GTK4</span>
-            <h3>AEXFan</h3>
-            <p>Linear ACPI EC fan curves, thermal guard daemon, and native GTK4 dashboard for HP OMEN on Linux.</p>
-          </a>
-          <a class="eco-card" href="https://ardinal03.github.io/aexpack/" target="_blank" rel="noopener">
-            <span class="card-tag">UBUNTU CLEANUP · PYTHON + GTK4</span>
-            <h3>AEXPack</h3>
-            <p>Expose hidden Snap, APT, and Flatpak storage bloat on Ubuntu GNOME and clean it safely.</p>
-          </a>
-          <a class="eco-card eco-current" href="https://ardinal03.github.io/aextube/">
-            <span class="card-tag">THIS PROJECT · KOTLIN + MEDIA3</span>
-            <h3>AEXTube</h3>
-            <p>6 MB client-only IPTV player for Android TV and 1 GB RAM STBs with LAN QR playlist upload.</p>
-          </a>
-          <a class="eco-card" href="https://ardinal03.github.io/aextv/" target="_blank" rel="noopener">
-            <span class="card-tag">CUSTOM TV OS · KOTLIN + C</span>
-            <h3>AEX TV OS</h3>
-            <p>Fast, ad-free custom Android TV OS built to revive legacy 1 GB RAM set-top boxes (ZTE B860H v1.1).</p>
-          </a>
+        <div class="arch-security-grid" data-reveal>
+          <article class="security-card">
+            <div class="security-card-head">
+              <span class="security-icon security-icon--violet" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M5 12.55a11 11 0 0 1 14.08 0" />
+                  <path d="M1.42 9a16 16 0 0 1 21.16 0" />
+                  <path d="M8.53 16.11a6 6 0 0 1 6.95 0" />
+                  <line x1="12" y1="20" x2="12.01" y2="20" />
+                </svg>
+              </span>
+              <h3 class="security-card-title">LAN-Only Upload Server</h3>
+            </div>
+            <p class="security-card-desc">
+              The upload server binds to private home-network addresses, needs a per-session QR token, and caps files at 64 KB for JSON and 50 MB for playlists or guides.
+            </p>
+          </article>
+
+          <article class="security-card">
+            <div class="security-card-head">
+              <span class="security-icon security-icon--sky" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M18.36 6.64a9 9 0 1 1-12.73 0" />
+                  <line x1="12" y1="2" x2="12" y2="12" />
+                </svg>
+              </span>
+              <h3 class="security-card-title">Opt-In Auto-Boot</h3>
+            </div>
+            <p class="security-card-desc">
+              The boot receiver stays disabled in the manifest until you explicitly switch on Auto-Boot in Settings, so AEXTube never launches by surprise.
+            </p>
+          </article>
+
+          <article class="security-card">
+            <div class="security-card-head">
+              <span class="security-icon security-icon--rose" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+                </svg>
+              </span>
+              <h3 class="security-card-title">Scoped Storage Fallback</h3>
+            </div>
+            <p class="security-card-desc">
+              Uses the Storage Access Framework on modern Android TV and limits legacy storage permission to older versions for USB flash drive imports.
+            </p>
+          </article>
+
+          <article class="security-card">
+            <div class="security-card-head">
+              <span class="security-icon security-icon--indigo" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
+                  <path d="m9 12 2 2 4-4" />
+                </svg>
+              </span>
+              <h3 class="security-card-title">Client-Only by Design</h3>
+            </div>
+            <p class="security-card-desc">
+              No accounts, no tracking, and a parental PIN stored as a salted SHA-256 hash. Dead streams are hidden, never deleted from your playlist.
+            </p>
+          </article>
         </div>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer">
+  <footer class="site-footer" id="site-footer">
     <div class="container">
       <div class="footer-cta" data-reveal>
-        <span class="section-kicker">GET AEXTUBE v1.0.0</span>
-        <h2>Ready for a faster living-room TV?</h2>
-        <p>Free, GPL-3.0 open source, and 100% client-only. Grab the matching APK for your TV or 1 GB RAM STB.</p>
+        <p class="section-eyebrow">GET AEXTUBE</p>
+        <h2 class="footer-cta-title">
+          A faster living-room TV, <span class="text-gradient">for free.</span>
+        </h2>
+        <p class="footer-cta-desc">
+          Grab the APK that matches your TV or 1 GB RAM STB and have playlists running in minutes.
+        </p>
         <div class="footer-cta-actions">
-          <a class="btn btn-primary" href="https://github.com/ardinal03/aextube/releases/latest" target="_blank" rel="noopener">Download APK</a>
-          <a class="btn btn-secondary" href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/ardinal03/aextube" target="_blank" rel="noopener">Track with Obtainium</a>
-          <a class="btn btn-ghost" href="https://github.com/ardinal03/aextube" target="_blank" rel="noopener">View on GitHub</a>
+          <a
+            class="btn btn-primary"
+            href="https://github.com/ardinal03/aextube/releases/latest"
+            target="_blank"
+            rel="noopener"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16" />
+            </svg>
+            <span>Download APK</span>
+          </a>
+          <a
+            class="btn btn-secondary"
+            href="https://github.com/ardinal03/aextube"
+            target="_blank"
+            rel="noopener"
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.09 3.29 9.4 7.86 10.92.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.12 3.05.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
+            </svg>
+            <span>View on GitHub</span>
+          </a>
         </div>
+        <p class="footer-eco-link">
+          <a href="https://ardinal03.github.io/" target="_blank" rel="noopener">Explore more apps in AEX Ecosystem &rarr;</a>
+        </p>
       </div>
-      <div class="footer-inner">
-        <div class="footer-brand">
-          <img src="assets/favicon.svg" alt="" width="24" height="24" />
-          <span><strong>AEXTube</strong> · GPL-3.0 · Copyright (c) 2026 <a class="inline-link" href="https://github.com/ardinal03" target="_blank" rel="noopener">ardinal03</a> (AEX Ecosystem)</span>
-        </div>
-        <div class="footer-links">
-          <a href="https://github.com/ardinal03/aextube" target="_blank" rel="noopener">GitHub</a>
-          <a href="https://github.com/ardinal03/aextube/releases" target="_blank" rel="noopener">Releases</a>
-          <a href="https://github.com/ardinal03/aextube/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
-          <a href="https://github.com/ardinal03/aextube/blob/main/SECURITY.md" target="_blank" rel="noopener">Security</a>
-        </div>
+
+      <div class="footer-bar">
+        <a href="#" class="footer-brand" aria-label="AEXTube Home">
+          <img src="assets/favicon.svg" alt="" width="24" height="24" class="footer-brand-icon" />
+          <span class="footer-brand-name">AEXTube</span>
+        </a>
+
+        <span class="footer-copy">&copy; 2026 ardinal03</span>
       </div>
     </div>
   </footer>
 
-  <script src="app.js" defer></script>
+  <!-- Floating Quick-Action Dock -->
+  <div class="floating-dock" id="floating-dock" role="region" aria-label="Quick actions" aria-hidden="true" inert>
+    <a class="dock-link" href="https://github.com/ardinal03/aextube" target="_blank" rel="noopener" aria-label="View AEXTube on GitHub">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.09 3.29 9.4 7.86 10.92.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.12 3.05.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
+      </svg>
+      <span class="dock-label">GitHub</span>
+    </a>
+
+    <a class="dock-download" href="https://github.com/ardinal03/aextube/releases/latest" target="_blank" rel="noopener">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16" />
+      </svg>
+      <span>Download</span>
+    </a>
+  </div>
+
+  <div class="viewport-bottom-fade" id="viewport-bottom-fade" aria-hidden="true"></div>
+
+  <script src="app.js?v=3"></script>
 </body>
 </html>
