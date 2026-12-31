@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets
 object M3uParser {
 
     private const val READER_BUFFER_BYTES = 64 * 1024
+    private const val MAX_LINE_LENGTH = 16 * 1024
     private const val DEFAULT_GROUP = "Uncategorized"
     private val ATTR_REGEX = Regex("""([a-zA-Z0-9_-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s,]+))""")
 
@@ -77,6 +78,11 @@ object M3uParser {
             var rawLine: String? = reader.readLine()
             var isFirstLine = true
             while (rawLine != null) {
+                if (rawLine.length > MAX_LINE_LENGTH) {
+                    skippedLines++
+                    rawLine = reader.readLine()
+                    continue
+                }
                 var line = rawLine.trim()
                 if (isFirstLine) {
                     line = line.removePrefix("\uFEFF")

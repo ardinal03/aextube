@@ -152,6 +152,9 @@ interface ChannelDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertOverride(override: ChannelOverrideEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertOverrides(overrides: List<ChannelOverrideEntity>)
 }
 
 @Dao
@@ -205,7 +208,7 @@ interface EpgDao {
     @Query(
         """
         SELECT * FROM epg_programs
-        WHERE LOWER(tvgId) IN (:normalizedTvgIds)
+        WHERE tvgId IN (:normalizedTvgIds)
           AND endEpochMs > :windowStartMs
           AND startEpochMs < :windowEndMs
         ORDER BY startEpochMs ASC

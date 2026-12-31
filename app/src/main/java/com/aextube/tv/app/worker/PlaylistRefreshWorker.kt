@@ -38,7 +38,7 @@ class PlaylistRefreshWorker @AssistedInject constructor(
                 }
                 Result.success()
             }
-            is ImportResult.Failure -> Result.retry()
+            is ImportResult.Failure -> if (runAttemptCount < 3) Result.retry() else Result.failure()
         }
     }
 

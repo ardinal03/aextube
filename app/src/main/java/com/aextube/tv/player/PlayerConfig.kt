@@ -5,24 +5,28 @@ enum class BufferProfile(
     val maxBufferMs: Int,
     val bufferForPlaybackMs: Int,
     val bufferForPlaybackAfterRebufferMs: Int,
+    val targetBufferBytes: Int,
 ) {
     LOW_LATENCY(
-        minBufferMs = 12_000,
-        maxBufferMs = 25_000,
+        minBufferMs = 6_000,
+        maxBufferMs = 12_000,
         bufferForPlaybackMs = 1_000,
         bufferForPlaybackAfterRebufferMs = 2_000,
+        targetBufferBytes = 10 * 1024 * 1024,
     ),
     BALANCED(
-        minBufferMs = 20_000,
-        maxBufferMs = 45_000,
+        minBufferMs = 10_000,
+        maxBufferMs = 20_000,
         bufferForPlaybackMs = 1_500,
         bufferForPlaybackAfterRebufferMs = 2_500,
+        targetBufferBytes = 14 * 1024 * 1024,
     ),
     UNSTABLE_NET(
-        minBufferMs = 35_000,
-        maxBufferMs = 60_000,
+        minBufferMs = 15_000,
+        maxBufferMs = 28_000,
         bufferForPlaybackMs = 2_500,
         bufferForPlaybackAfterRebufferMs = 4_000,
+        targetBufferBytes = 20 * 1024 * 1024,
     );
 
     companion object {

@@ -46,7 +46,7 @@ object AppModule {
     @Singleton
     fun provideOkHttpClient(): OkHttpClient =
         OkHttpClient.Builder()
-            .connectionPool(ConnectionPool(8, 2, TimeUnit.MINUTES))
+            .connectionPool(ConnectionPool(4, 60, TimeUnit.SECONDS))
             .connectTimeout(8, TimeUnit.SECONDS)
             .readTimeout(10, TimeUnit.SECONDS)
             .writeTimeout(10, TimeUnit.SECONDS)

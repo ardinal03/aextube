@@ -135,7 +135,6 @@ class LivePlayerController @Inject constructor(
     fun attachScope(scope: CoroutineScope, initialBufferProfile: BufferProfile) {
         controllerScope = scope
         activeBufferProfile = initialBufferProfile
-        ensurePlayer()
     }
 
     @OptIn(UnstableApi::class)
@@ -212,16 +211,22 @@ class LivePlayerController @Inject constructor(
     }
 
     fun pause() {
+        midPlaybackBufferDelayJob?.cancel()
+        reconnectJob?.cancel()
         bufferingWatchdogJob?.cancel()
-        _exoPlayer.value?.playWhenReady = false
+        releasePlayerOnly()
+        _status.value = PlaybackStatus.Idle
     }
 
     fun resume() {
-        _exoPlayer.value?.let { player ->
-            player.playWhenReady = true
-            if (player.playbackState == Player.STATE_BUFFERING) {
+        val existing = _exoPlayer.value
+        if (existing != null) {
+            existing.playWhenReady = true
+            if (existing.playbackState == Player.STATE_BUFFERING) {
                 startBufferingWatchdog()
             }
+        } else {
+            activeChannel?.let { play(it) }
         }
     }
 

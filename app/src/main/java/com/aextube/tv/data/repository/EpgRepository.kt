@@ -54,7 +54,7 @@ class EpgRepository @Inject constructor(
                 val body = response.body
                     ?: return@withContext EpgSyncResult.Failure("Empty EPG response body")
                 if (body.contentLength() > MAX_EPG_BYTES) {
-                    return@withContext EpgSyncResult.Failure("EPG file exceeds 150 MB size limit")
+                    return@withContext EpgSyncResult.Failure("EPG file exceeds 50 MB size limit")
                 }
                 importFromStream(body.byteStream())
             }
@@ -69,11 +69,12 @@ class EpgRepository @Inject constructor(
         try {
             val nowMs = System.currentTimeMillis()
             val summary = database.withTransaction {
-                epgDao.pruneExpired(nowMs - RETENTION_MS)
+                epgDao.deleteAll()
                 XmltvParser.parseStreaming(
-                    rawStream = BoundedInputStream(inputStream, MAX_EPG_BYTES),
+                    rawStream = inputStream,
                     nowEpochMs = nowMs,
                     batchSize = 500,
+                    maxDecodedBytes = MAX_EPG_BYTES,
                     onBatch = { batch -> epgDao.insertBatch(batch) },
                 )
             }
@@ -83,7 +84,7 @@ class EpgRepository @Inject constructor(
                 EpgSyncResult.Success(summary.insertedPrograms)
             }
         } catch (e: BoundedInputStream.PayloadTooLargeException) {
-            EpgSyncResult.Failure(e.message ?: "EPG file exceeds 150 MB size limit")
+            EpgSyncResult.Failure(e.message ?: "EPG file exceeds 50 MB size limit")
         } catch (e: Exception) {
             EpgSyncResult.Failure("Invalid XMLTV EPG file: ${e.message ?: "parse error"}")
         }
@@ -174,6 +175,6 @@ class EpgRepository @Inject constructor(
 
     companion object {
         private const val RETENTION_MS = 24L * 60L * 60L * 1000L
-        private const val MAX_EPG_BYTES = 150L * 1024L * 1024L
+        private const val MAX_EPG_BYTES = 50L * 1024L * 1024L
     }
 }

@@ -282,7 +282,7 @@ fun EpgGridOverlay(
                             modifier = Modifier.weight(1f),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            items(rowPrograms, key = { "${channel.id}:${it.startEpochMs}" }) { program ->
+                            items(rowPrograms, key = { "${channel.id}:${it.id}:${it.startEpochMs}" }) { program ->
                                 val now = System.currentTimeMillis()
                                 val isLiveNow = program.startEpochMs <= now && program.endEpochMs > now
                                 TvFocusCard(

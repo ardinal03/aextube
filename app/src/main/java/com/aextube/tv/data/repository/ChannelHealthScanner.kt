@@ -5,19 +5,25 @@ import com.aextube.tv.data.db.ChannelEntity
 import com.aextube.tv.data.db.ChannelOverrideEntity
 import com.aextube.tv.data.parser.HeaderJsonCodec
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.resume
 
 data class HealthScanProgress(
     val checked: Int,
@@ -28,9 +34,9 @@ data class HealthScanProgress(
 )
 
 /**
- * Lightweight, client-only stream health checker.
- * Probes each channel URL with low concurrency (5 parallel) and short timeouts (3.5s/4s),
- * automatically hiding dead/geo-blocked channels and unhiding channels that come back online.
+ * Lightweight, client-only stream health checker optimized for 1 GB RAM STBs.
+ * Uses 5 fixed worker coroutines (constant memory regardless of playlist size),
+ * cancellable HTTP probes with Range: bytes=0-0, and batched Room override upserts.
  */
 @Singleton
 class ChannelHealthScanner @Inject constructor(
@@ -64,49 +70,78 @@ class ChannelHealthScanner @Inject constructor(
             return@withContext done
         }
 
-        val semaphore = Semaphore(MAX_CONCURRENT_PROBES)
+        val nextIdx = AtomicInteger(0)
         val checkedCount = AtomicInteger(0)
         val aliveCount = AtomicInteger(0)
         val deadCount = AtomicInteger(0)
         val total = targets.size
+        val dbMutex = Mutex()
+        val pendingWrites = ArrayList<ChannelOverrideEntity>(DB_WRITE_BATCH_SIZE)
+
+        suspend fun flushPending(force: Boolean) {
+            val batch: List<ChannelOverrideEntity> = dbMutex.withLock {
+                if (pendingWrites.isEmpty() || (!force && pendingWrites.size < DB_WRITE_BATCH_SIZE)) {
+                    emptyList()
+                } else {
+                    val copy = pendingWrites.toList()
+                    pendingWrites.clear()
+                    copy
+                }
+            }
+            if (batch.isNotEmpty()) {
+                channelDao.upsertOverrides(batch)
+            }
+        }
 
         onProgress(HealthScanProgress(0, total, 0, 0, isRunning = true))
 
-        coroutineScope {
-            targets.map { channel ->
-                async {
-                    ensureActive()
-                    val isAlive = semaphore.withPermit {
-                        ensureActive()
-                        probeStream(channel)
-                    }
+        try {
+            coroutineScope {
+                val workerCount = minOf(MAX_CONCURRENT_PROBES, total)
+                val workers = List(workerCount) {
+                    launch {
+                        while (true) {
+                            ensureActive()
+                            val idx = nextIdx.getAndIncrement()
+                            if (idx >= total) break
+                            val channel = targets[idx]
+                            val isAlive = probeStreamCancellable(channel)
 
-                    val existing = overridesById[channel.id]
-                    if (isAlive) {
-                        aliveCount.incrementAndGet()
-                        if (existing?.isHidden == true) {
-                            channelDao.upsertOverride(existing.copy(isHidden = false))
+                            val existing = overridesById[channel.id]
+                            var updatedOverride: ChannelOverrideEntity? = null
+                            if (isAlive) {
+                                aliveCount.incrementAndGet()
+                                if (existing?.isHidden == true) {
+                                    updatedOverride = existing.copy(isHidden = false)
+                                }
+                            } else {
+                                deadCount.incrementAndGet()
+                                updatedOverride = (existing ?: ChannelOverrideEntity(channelId = channel.id))
+                                    .copy(isHidden = true)
+                            }
+
+                            if (updatedOverride != null) {
+                                dbMutex.withLock { pendingWrites.add(updatedOverride) }
+                                flushPending(force = false)
+                            }
+
+                            val doneNow = checkedCount.incrementAndGet()
+                            onProgress(
+                                HealthScanProgress(
+                                    checked = doneNow,
+                                    total = total,
+                                    aliveCount = aliveCount.get(),
+                                    deadCount = deadCount.get(),
+                                    isRunning = doneNow < total,
+                                ),
+                            )
                         }
-                    } else {
-                        deadCount.incrementAndGet()
-                        channelDao.upsertOverride(
-                            (existing ?: ChannelOverrideEntity(channelId = channel.id))
-                                .copy(isHidden = true),
-                        )
                     }
-
-                    val doneNow = checkedCount.incrementAndGet()
-                    onProgress(
-                        HealthScanProgress(
-                            checked = doneNow,
-                            total = total,
-                            aliveCount = aliveCount.get(),
-                            deadCount = deadCount.get(),
-                            isRunning = doneNow < total,
-                        ),
-                    )
                 }
-            }.awaitAll()
+                workers.joinAll()
+            }
+        } finally {
+            flushPending(force = true)
         }
 
         val finalState = HealthScanProgress(
@@ -120,7 +155,7 @@ class ChannelHealthScanner @Inject constructor(
         finalState
     }
 
-    internal fun probeStream(channel: ChannelEntity): Boolean {
+    internal suspend fun probeStreamCancellable(channel: ChannelEntity): Boolean {
         val url = channel.streamUrl.trim()
         if (!url.startsWith("http://", ignoreCase = true) &&
             !url.startsWith("https://", ignoreCase = true)
@@ -132,6 +167,7 @@ class ChannelHealthScanner @Inject constructor(
         val reqBuilder = Request.Builder()
             .url(url)
             .get()
+            .header("Range", "bytes=0-0")
             .header(
                 "User-Agent",
                 channel.userAgent?.takeIf { it.isNotBlank() } ?: DEFAULT_UA,
@@ -142,17 +178,25 @@ class ChannelHealthScanner @Inject constructor(
             reqBuilder.header(k, v)
         }
 
-        return try {
-            probeClient.newCall(reqBuilder.build()).execute().use { response ->
-                isStatusConsideredAlive(response.code)
-            }
-        } catch (_: Exception) {
-            false
+        val call = probeClient.newCall(reqBuilder.build())
+        return suspendCancellableCoroutine { cont ->
+            cont.invokeOnCancellation { runCatching { call.cancel() } }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    if (cont.isActive) cont.resume(false)
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    val alive = response.use { isStatusConsideredAlive(it.code) }
+                    if (cont.isActive) cont.resume(alive)
+                }
+            })
         }
     }
 
     companion object {
         private const val MAX_CONCURRENT_PROBES = 5
+        private const val DB_WRITE_BATCH_SIZE = 50
         private const val DEFAULT_UA =
             "Mozilla/5.0 (Linux; Android 11; Android TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 

@@ -13,6 +13,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.AdaptiveTrackSelection
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.exoplayer.upstream.DefaultAllocator
 import dagger.hilt.android.qualifiers.ApplicationContext
 import okhttp3.OkHttpClient
 import javax.inject.Inject
@@ -30,16 +31,18 @@ class Media3PlayerFactory @Inject constructor(
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
             .setEnableDecoderFallback(true)
 
-        // Prioritize buffered time duration over byte threshold so high-bitrate 1080p doesn't starve
+        // Hard-cap byte allocation for 1 GB RAM STBs so high-bitrate streams never trigger LMKD OOM
         val loadControl = DefaultLoadControl.Builder()
+            .setAllocator(DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE))
             .setBufferDurationsMs(
                 bufferProfile.minBufferMs,
                 bufferProfile.maxBufferMs,
                 bufferProfile.bufferForPlaybackMs,
                 bufferProfile.bufferForPlaybackAfterRebufferMs,
             )
-            .setPrioritizeTimeOverSizeThresholds(true)
-            .setBackBuffer(5_000, true)
+            .setTargetBufferBytes(bufferProfile.targetBufferBytes)
+            .setPrioritizeTimeOverSizeThresholds(false)
+            .setBackBuffer(0, false)
             .build()
 
         // Smooth, conservative ABR: drop quality fast before stalling; wait 15s of steady bandwidth before upgrading
@@ -52,9 +55,9 @@ class Media3PlayerFactory @Inject constructor(
         val trackSelector = DefaultTrackSelector(context, adaptiveFactory).apply {
             setParameters(
                 buildUponParameters()
-                    // Never silently drop broadcast video tracks that exceed conservative HW profile declarations
+                    .setMaxVideoSize(1920, 1080)
+                    .setViewportSizeToPhysicalDisplaySize(this@Media3PlayerFactory.context, true)
                     .setExceedVideoConstraintsIfNecessary(true)
-                    .setExceedRendererCapabilitiesIfNecessary(true)
                     .setAllowVideoMixedMimeTypeAdaptiveness(true)
                     .setAllowVideoNonSeamlessAdaptiveness(true)
                     // 0 KB APK overhead: automatically prefer Indonesian/Malay subtitle tracks when available

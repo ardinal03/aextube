@@ -1,8 +1,10 @@
 package com.aextube.tv.app
 
 import android.app.Application
+import android.content.ComponentCallbacks2
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import coil.Coil
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.decode.SvgDecoder
@@ -26,7 +28,7 @@ class AexTubeApplication : Application(), Configuration.Provider, ImageLoaderFac
             .setWorkerFactory(workerFactory)
             .build()
 
-    // Strict low-RAM Coil cache cap + SVG support + proper User-Agent for Wikimedia/CDN logos
+    // Strict low-RAM Coil cache cap + RGB_565 + SVG support + proper User-Agent for Wikimedia/CDN logos
     override fun newImageLoader(): ImageLoader {
         val logoHttpClient = okHttpClient.newBuilder()
             .addInterceptor { chain ->
@@ -42,12 +44,13 @@ class AexTubeApplication : Application(), Configuration.Provider, ImageLoaderFac
 
         return ImageLoader.Builder(this)
             .okHttpClient(logoHttpClient)
+            .allowRgb565(true)
             .components {
                 add(SvgDecoder.Factory())
             }
             .memoryCache {
                 MemoryCache.Builder(this)
-                    .maxSizePercent(0.12)
+                    .maxSizePercent(0.10)
                     .build()
             }
             .diskCache {
@@ -58,5 +61,13 @@ class AexTubeApplication : Application(), Configuration.Provider, ImageLoaderFac
             }
             .crossfade(false)
             .build()
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            runCatching { Coil.imageLoader(this).memoryCache?.clear() }
+        }
     }
 }

@@ -27,7 +27,37 @@ class LanUploadServer(
     private val onUploadM3u: suspend (name: String, stream: InputStream) -> LanActionResult,
     private val onUploadEpg: suspend (stream: InputStream) -> LanActionResult,
     private val onActivity: () -> Unit = {},
+    tempDir: File? = null,
 ) : NanoHTTPD(hostname, port) {
+
+    init {
+        if (tempDir != null) {
+            tempDir.mkdirs()
+            setTempFileManagerFactory(ScopedTempFileManagerFactory(tempDir))
+        }
+    }
+
+    private class ScopedTempFileManagerFactory(private val dir: File) : TempFileManagerFactory {
+        override fun create(): TempFileManager = ScopedTempFileManager(dir)
+    }
+
+    private class ScopedTempFileManager(private val dir: File) : TempFileManager {
+        private val created = ArrayList<TempFile>()
+
+        override fun createTempFile(filenameHint: String?): TempFile {
+            dir.mkdirs()
+            val tf = DefaultTempFile(dir)
+            created.add(tf)
+            return tf
+        }
+
+        override fun clear() {
+            for (tf in created) {
+                runCatching { tf.delete() }
+            }
+            created.clear()
+        }
+    }
 
     @Volatile
     var lastActivityEpochMs: Long = System.currentTimeMillis()
@@ -74,10 +104,17 @@ class LanUploadServer(
     }
 
     private fun handleImportUrl(session: IHTTPSession): Response {
+        val contentLength = session.headers["content-length"]?.toLongOrNull() ?: -1L
+        if (contentLength > MAX_JSON_BYTES) {
+            return jsonResponse(Response.Status.BAD_REQUEST, false, "Request payload too large")
+        }
         val bodyMap = HashMap<String, String>()
         return try {
             session.parseBody(bodyMap)
             val rawJson = bodyMap["postData"].orEmpty()
+            if (rawJson.length > MAX_JSON_BYTES) {
+                return jsonResponse(Response.Status.BAD_REQUEST, false, "Request payload too large")
+            }
             val json = JSONObject(rawJson)
             val type = json.optString("type", "m3u").lowercase()
             val name = json.optString("name", "").trim()
@@ -101,6 +138,15 @@ class LanUploadServer(
     }
 
     private fun handleFileUpload(session: IHTTPSession, isEpg: Boolean): Response {
+        val maxBytes = if (isEpg) MAX_EPG_BYTES else MAX_M3U_BYTES
+        val contentLength = session.headers["content-length"]?.toLongOrNull() ?: -1L
+        if (contentLength > maxBytes + 1024L * 1024L) {
+            return jsonResponse(
+                Response.Status.BAD_REQUEST,
+                false,
+                "File exceeds max size limit (${maxBytes / (1024 * 1024)} MB)",
+            )
+        }
         val files = HashMap<String, String>()
         return try {
             session.parseBody(files)
@@ -113,7 +159,6 @@ class LanUploadServer(
                     return jsonResponse(Response.Status.BAD_REQUEST, false, "Uploaded file is empty")
                 }
 
-                val maxBytes = if (isEpg) MAX_EPG_BYTES else MAX_M3U_BYTES
                 if (tempFile.length() > maxBytes) {
                     return jsonResponse(
                         Response.Status.BAD_REQUEST,
@@ -151,8 +196,9 @@ class LanUploadServer(
     }
 
     companion object {
+        private const val MAX_JSON_BYTES = 64L * 1024L
         private const val MAX_M3U_BYTES = 50L * 1024L * 1024L
-        private const val MAX_EPG_BYTES = 150L * 1024L * 1024L
+        private const val MAX_EPG_BYTES = 50L * 1024L * 1024L
 
         fun buildUploadHtml(token: String): String = """
 <!DOCTYPE html>

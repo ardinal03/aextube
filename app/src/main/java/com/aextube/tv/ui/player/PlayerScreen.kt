@@ -89,6 +89,7 @@ fun PlayerScreen(
     exoPlayer: ExoPlayer?,
     viewModel: PlayerViewModel,
     onLaunchSystemFilePicker: () -> Unit,
+    onOpenLocalBrowserWithPermission: () -> Unit = viewModel::openLocalFileBrowser,
 ) {
     val context = LocalContext.current
     val playerFocus = remember { FocusRequester() }
@@ -135,11 +136,13 @@ fun PlayerScreen(
         }
     }
 
+    val isRootFocusable = uiState.overlay == ActiveOverlay.None || uiState.overlay == ActiveOverlay.ZapBanner
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .focusRequester(playerFocus)
-            .focusable()
+            .focusable(enabled = isRootFocusable)
             .onPreviewKeyEvent { keyEvent ->
                 if (keyEvent.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 val code = keyEvent.nativeKeyEvent.keyCode
@@ -347,6 +350,18 @@ fun PlayerScreen(
             }
         }
 
+        val favoriteIds = remember(uiState.favoriteChannels) {
+            uiState.favoriteChannels.map { it.id }.toSet()
+        }
+        val drawerChannels = remember(
+            uiState.selectedGroupKey,
+            uiState.allVisibleChannels,
+            uiState.favoriteChannels,
+            uiState.recentChannels,
+        ) {
+            uiState.drawerChannels
+        }
+
         AnimatedVisibility(
             visible = uiState.overlay == ActiveOverlay.ChannelDrawer,
             enter = fadeIn(tween(140)) + slideInHorizontally(tween(160)) { -it / 3 },
@@ -357,9 +372,9 @@ fun PlayerScreen(
                 playlistName = uiState.activePlaylist?.name ?: "Playlist",
                 groups = uiState.groups,
                 selectedGroupKey = uiState.selectedGroupKey,
-                channels = uiState.drawerChannels,
+                channels = drawerChannels,
                 currentChannelId = uiState.currentChannel?.id,
-                favoriteChannelIds = uiState.favoriteChannels.map { it.id }.toSet(),
+                favoriteChannelIds = favoriteIds,
                 lockedChannelIds = uiState.lockedChannelIds,
                 onSelectGroup = viewModel::selectDrawerGroup,
                 onSelectChannel = { viewModel.tuneChannel(it, showBanner = true) },
@@ -427,7 +442,7 @@ fun PlayerScreen(
                     onOpenPlaylistHub = viewModel::openPlaylistHub,
                     onOpenAddUrl = viewModel::openImportUrlDialog,
                     onOpenLanUpload = viewModel::openLanUpload,
-                    onOpenLocalBrowser = viewModel::openLocalFileBrowser,
+                    onOpenLocalBrowser = onOpenLocalBrowserWithPermission,
                     onRefreshPlaylist = viewModel::refreshActivePlaylist,
                     onScanDeadChannels = { recheck -> viewModel.toggleHealthScan(recheck) },
                     onToggleGroupHidden = viewModel::toggleGroupHidden,
@@ -736,7 +751,9 @@ private fun ErrorOverlay(
     modifier: Modifier = Modifier,
 ) {
     val primaryFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { primaryFocus.requestFocus() } }
+    LaunchedEffect(autoSkipCountdownSec == null) {
+        runCatching { primaryFocus.requestFocus() }
+    }
 
     Column(
         modifier = modifier

@@ -28,7 +28,7 @@ class BootReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val prefs = preferencesRepository.getSnapshot()
+                val prefs = runCatching { preferencesRepository.getSnapshot() }.getOrNull() ?: return@launch
                 if (!prefs.autoBootEnabled) return@launch
 
                 // Android 10+ requires SYSTEM_ALERT_WINDOW to start an Activity from background boot

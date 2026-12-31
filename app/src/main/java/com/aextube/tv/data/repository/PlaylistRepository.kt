@@ -19,6 +19,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import javax.inject.Inject
@@ -156,6 +159,7 @@ class PlaylistRepository @Inject constructor(
             .header("User-Agent", "AEXTube/1.0")
             .build()
 
+        val tempFile = File.createTempFile("aextube_refresh_", ".m3u")
         try {
             okHttpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
@@ -166,26 +170,32 @@ class PlaylistRepository @Inject constructor(
                 if (body.contentLength() > MAX_M3U_BYTES) {
                     return@withContext ImportResult.Failure("Playlist exceeds 50 MB size limit")
                 }
-
-                // Snapshot existing user overrides keyed by streamUrl / name before replacing
-                val oldChannels = channelDao.getAllByPlaylist(playlistId)
-                val oldOverrides = channelDao.getOverridesByPlaylist(playlistId).associateBy { it.channelId }
-                val overrideByUrl = HashMap<String, ChannelOverrideEntity>(oldOverrides.size)
-                val overrideByName = HashMap<String, ChannelOverrideEntity>(oldOverrides.size)
-                oldChannels.forEach { ch ->
-                    val ov = oldOverrides[ch.id] ?: return@forEach
-                    overrideByUrl[ch.streamUrl] = ov
-                    overrideByName[ch.name.lowercase()] = ov
+                // Buffer HTTP stream to bounded temp file BEFORE acquiring Room write lock
+                BoundedInputStream(body.byteStream(), MAX_M3U_BYTES).use { input ->
+                    FileOutputStream(tempFile).use { output -> input.copyTo(output, 16 * 1024) }
                 }
+            }
 
-                val groupIdsByName = LinkedHashMap<String, Long>()
-                var nextGroupOrder = 0
-                var updatedEpgUrl = playlist.epgUrl
-                var clearedOldRows = false
+            // Snapshot existing user overrides keyed by streamUrl / name before replacing
+            val oldChannels = channelDao.getAllByPlaylist(playlistId)
+            val oldOverrides = channelDao.getOverridesByPlaylist(playlistId).associateBy { it.channelId }
+            val overrideByUrl = HashMap<String, ChannelOverrideEntity>(oldOverrides.size)
+            val overrideByName = HashMap<String, ChannelOverrideEntity>(oldOverrides.size)
+            oldChannels.forEach { ch ->
+                val ov = oldOverrides[ch.id] ?: return@forEach
+                overrideByUrl[ch.streamUrl] = ov
+                overrideByName[ch.name.lowercase()] = ov
+            }
 
-                val parseResult = database.withTransaction {
+            val groupIdsByName = LinkedHashMap<String, Long>()
+            var nextGroupOrder = 0
+            var updatedEpgUrl = playlist.epgUrl
+            var clearedOldRows = false
+
+            val parseResult = FileInputStream(tempFile).use { fileStream ->
+                database.withTransaction {
                     val result = M3uParser.parseStreaming(
-                        inputStream = BoundedInputStream(body.byteStream(), MAX_M3U_BYTES),
+                        inputStream = BoundedInputStream(fileStream, MAX_M3U_BYTES),
                         batchSize = 500,
                         onHeader = { header ->
                             if (!header.epgUrl.isNullOrBlank()) {
@@ -250,24 +260,29 @@ class PlaylistRepository @Inject constructor(
                     // Re-apply preserved favorites/locks/hides to matching refreshed channels
                     if (overrideByUrl.isNotEmpty()) {
                         val refreshedChannels = channelDao.getAllByPlaylist(playlistId)
-                        refreshedChannels.forEach { ch ->
+                        val restored = refreshedChannels.mapNotNull { ch ->
                             val matched = overrideByUrl[ch.streamUrl] ?: overrideByName[ch.name.lowercase()]
                             if (matched != null && (matched.isFavorite || matched.isHidden || matched.isLocked)) {
-                                channelDao.upsertOverride(matched.copy(channelId = ch.id))
+                                matched.copy(channelId = ch.id)
+                            } else {
+                                null
                             }
+                        }
+                        if (restored.isNotEmpty()) {
+                            restored.chunked(200).forEach { channelDao.upsertOverrides(it) }
                         }
                     }
 
                     result
                 }
-
-                ImportResult.Success(
-                    playlistId = playlistId,
-                    playlistName = playlist.name,
-                    channelCount = parseResult.totalChannels,
-                    epgUrl = updatedEpgUrl,
-                )
             }
+
+            ImportResult.Success(
+                playlistId = playlistId,
+                playlistName = playlist.name,
+                channelCount = parseResult.totalChannels,
+                epgUrl = updatedEpgUrl,
+            )
         } catch (_: EmptyPlaylistException) {
             ImportResult.Failure("Refreshed playlist contained no valid streams; kept existing channels")
         } catch (e: BoundedInputStream.PayloadTooLargeException) {
@@ -276,6 +291,8 @@ class PlaylistRepository @Inject constructor(
             ImportResult.Failure("Network error: ${e.message ?: "unable to reach playlist URL"}")
         } catch (e: Exception) {
             ImportResult.Failure("Refresh failed: ${e.message ?: "unexpected error"}")
+        } finally {
+            runCatching { tempFile.delete() }
         }
     }
 
@@ -295,6 +312,7 @@ class PlaylistRepository @Inject constructor(
             .header("User-Agent", "AEXTube/1.0")
             .build()
 
+        val tempFile = File.createTempFile("aextube_import_", ".m3u")
         try {
             okHttpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
@@ -305,21 +323,31 @@ class PlaylistRepository @Inject constructor(
                 if (body.contentLength() > MAX_M3U_BYTES) {
                     return@withContext ImportResult.Failure("Playlist exceeds 50 MB size limit")
                 }
-
-                val resolvedName = name.trim().ifBlank {
-                    cleanUrl.substringAfterLast('/').substringBefore('?').ifBlank { "My Playlist" }
+                // Buffer HTTP stream to bounded temp file BEFORE acquiring Room write lock
+                BoundedInputStream(body.byteStream(), MAX_M3U_BYTES).use { input ->
+                    FileOutputStream(tempFile).use { output -> input.copyTo(output, 16 * 1024) }
                 }
+            }
+
+            val resolvedName = name.trim().ifBlank {
+                cleanUrl.substringAfterLast('/').substringBefore('?').ifBlank { "My Playlist" }
+            }
+            FileInputStream(tempFile).use { fileStream ->
                 importFromStream(
                     name = resolvedName,
                     sourceType = "URL",
                     sourceUri = cleanUrl,
-                    inputStream = body.byteStream(),
+                    inputStream = fileStream,
                 )
             }
+        } catch (e: BoundedInputStream.PayloadTooLargeException) {
+            ImportResult.Failure(e.message ?: "Playlist exceeds 50 MB size limit")
         } catch (e: IOException) {
             ImportResult.Failure("Network error: ${e.message ?: "unable to reach server"}")
         } catch (e: Exception) {
             ImportResult.Failure("Import failed: ${e.message ?: "unexpected error"}")
+        } finally {
+            runCatching { tempFile.delete() }
         }
     }
 

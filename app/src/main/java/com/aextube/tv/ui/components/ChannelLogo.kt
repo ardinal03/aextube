@@ -57,9 +57,16 @@ fun ChannelLogo(
 
     val initials = remember(channelName) { extractInitials(channelName) }
     val bgColor = remember(channelName) {
-        MONOGRAM_PALETTE[abs(channelName.hashCode()) % MONOGRAM_PALETTE.size]
+        MONOGRAM_PALETTE[(channelName.hashCode() and 0x7fffffff) % MONOGRAM_PALETTE.size]
     }
     val decodePx = remember(size) { (size.value * 2).toInt().coerceIn(72, 128) }
+    val imageRequest = remember(logoUrl, decodePx) {
+        if (logoUrl.isNullOrBlank()) null
+        else ImageRequest.Builder(context)
+            .data(logoUrl)
+            .size(decodePx, decodePx)
+            .build()
+    }
 
     Box(
         modifier = modifier
@@ -78,12 +85,9 @@ fun ChannelLogo(
             )
         }
 
-        if (!logoUrl.isNullOrBlank()) {
+        if (imageRequest != null) {
             AsyncImage(
-                model = ImageRequest.Builder(context)
-                    .data(logoUrl)
-                    .size(decodePx, decodePx)
-                    .build(),
+                model = imageRequest,
                 contentDescription = channelName,
                 contentScale = ContentScale.Fit,
                 onSuccess = { imageLoaded = true },

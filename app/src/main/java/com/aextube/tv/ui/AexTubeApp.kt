@@ -155,6 +155,7 @@ fun AexTubeApp(
                 exoPlayer = exoPlayer,
                 viewModel = viewModel,
                 onLaunchSystemFilePicker = launchSystemPickerOrFallback,
+                onOpenLocalBrowserWithPermission = openFallbackFileBrowserWithPermission,
             )
         }
         else -> {

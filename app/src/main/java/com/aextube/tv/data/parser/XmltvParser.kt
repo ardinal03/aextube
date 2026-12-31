@@ -6,9 +6,7 @@ import org.xmlpull.v1.XmlPullParserFactory
 import java.io.BufferedInputStream
 import java.io.InputStream
 import java.io.PushbackInputStream
-import java.text.SimpleDateFormat
 import java.util.Locale
-import java.util.TimeZone
 import java.util.zip.GZIPInputStream
 
 /**
@@ -18,6 +16,7 @@ object XmltvParser {
 
     private const val STREAM_BUFFER_BYTES = 64 * 1024
     private const val RETENTION_MS = 24L * 60L * 60L * 1000L
+    private const val DEFAULT_MAX_DECODED_BYTES = 50L * 1024L * 1024L
 
     data class ParseSummary(
         val channelCount: Int,
@@ -29,10 +28,11 @@ object XmltvParser {
         rawStream: InputStream,
         nowEpochMs: Long = System.currentTimeMillis(),
         batchSize: Int = 500,
+        maxDecodedBytes: Long = DEFAULT_MAX_DECODED_BYTES,
         onBatch: suspend (List<EpgProgramEntity>) -> Unit,
     ): ParseSummary {
         val cutoffEpochMs = nowEpochMs - RETENTION_MS
-        val decodedStream = wrapGzipIfDetected(rawStream)
+        val decodedStream = BoundedInputStream(wrapGzipIfDetected(rawStream), maxDecodedBytes)
         val factory = XmlPullParserFactory.newInstance().apply {
             isNamespaceAware = false
         }
@@ -180,7 +180,7 @@ object XmltvParser {
     }
 
     /**
-     * Parses XMLTV timestamp formats such as:
+     * Zero-allocation XMLTV timestamp parser supporting:
      * - "20261222210000 +0700"
      * - "20261222210000" (assumed UTC)
      */
@@ -188,24 +188,48 @@ object XmltvParser {
         val text = raw?.trim() ?: return null
         if (text.length < 14) return null
 
-        val parts = text.split(Regex("\\s+"))
-        val digits = parts[0]
-        if (digits.length < 14) return null
-
-        val tzOffset = parts.getOrNull(1)?.takeIf { it.matches(Regex("[+-]\\d{4}")) }
-        return try {
-            if (tzOffset != null) {
-                val fmt = SimpleDateFormat("yyyyMMddHHmmss Z", Locale.US)
-                fmt.parse("${digits.substring(0, 14)} $tzOffset")?.time
-            } else {
-                val fmt = SimpleDateFormat("yyyyMMddHHmmss", Locale.US).apply {
-                    timeZone = TimeZone.getTimeZone("UTC")
-                }
-                fmt.parse(digits.substring(0, 14))?.time
-            }
-        } catch (_: Exception) {
-            null
+        val year = parseDigits(text, 0, 4) ?: return null
+        val month = parseDigits(text, 4, 2) ?: return null
+        val day = parseDigits(text, 6, 2) ?: return null
+        val hour = parseDigits(text, 8, 2) ?: return null
+        val minute = parseDigits(text, 10, 2) ?: return null
+        val second = parseDigits(text, 12, 2) ?: return null
+        if (month !in 1..12 || day !in 1..31 || hour !in 0..23 || minute !in 0..59 || second !in 0..59) {
+            return null
         }
+
+        // Parse optional "[+/-]HHMM" timezone offset after whitespace
+        var offsetSeconds = 0L
+        var idx = 14
+        while (idx < text.length && text[idx] <= ' ') idx++
+        if (idx + 5 <= text.length && (text[idx] == '+' || text[idx] == '-')) {
+            val sign = if (text[idx] == '+') 1L else -1L
+            val tzH = parseDigits(text, idx + 1, 2)
+            val tzM = parseDigits(text, idx + 3, 2)
+            if (tzH != null && tzM != null && tzH <= 23 && tzM <= 59) {
+                offsetSeconds = sign * (tzH * 3600L + tzM * 60L)
+            }
+        }
+
+        // Howard Hinnant civil-from-days formula (exact UTC epoch seconds, zero allocations)
+        val y = year - if (month <= 2) 1 else 0
+        val era = (if (y >= 0) y else y - 399) / 400
+        val yoe = y - era * 400
+        val doy = (153 * (month + if (month > 2) -3 else 9) + 2) / 5 + day - 1
+        val doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+        val daysSinceEpoch = era * 146097L + doe - 719468L
+        val utcSeconds = daysSinceEpoch * 86400L + hour * 3600L + minute * 60L + second
+        return (utcSeconds - offsetSeconds) * 1000L
+    }
+
+    private fun parseDigits(s: String, start: Int, count: Int): Int? {
+        var acc = 0
+        for (i in start until start + count) {
+            val c = s[i]
+            if (c !in '0'..'9') return null
+            acc = acc * 10 + (c - '0')
+        }
+        return acc
     }
 
     private fun readSafeText(parser: XmlPullParser): String =

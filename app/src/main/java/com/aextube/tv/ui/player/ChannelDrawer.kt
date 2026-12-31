@@ -30,7 +30,11 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -78,6 +82,7 @@ fun ChannelDrawer(
     val targetChannelFocus = remember { FocusRequester() }
     val firstGroupFocus = remember { FocusRequester() }
     val channelListState = rememberLazyListState()
+    var pendingChannelFocus by remember { mutableStateOf(false) }
 
     val targetChannelId = remember(channels, currentChannelId) {
         channels.firstOrNull { it.id == currentChannelId }?.id ?: channels.firstOrNull()?.id
@@ -88,10 +93,21 @@ fun ChannelDrawer(
         if (currentIdx > 0) {
             channelListState.scrollToItem(maxOf(0, currentIdx - 2))
         }
+        withFrameNanos {}
         if (channels.isNotEmpty()) {
             runCatching { targetChannelFocus.requestFocus() }
         } else {
             runCatching { firstGroupFocus.requestFocus() }
+        }
+    }
+
+    LaunchedEffect(selectedGroupKey, pendingChannelFocus) {
+        if (pendingChannelFocus) {
+            pendingChannelFocus = false
+            withFrameNanos {}
+            if (channels.isNotEmpty()) {
+                runCatching { targetChannelFocus.requestFocus() }
+            }
         }
     }
 
@@ -159,7 +175,7 @@ fun ChannelDrawer(
                     TvFocusCard(
                         onClick = {
                             onSelectGroup(key)
-                            runCatching { targetChannelFocus.requestFocus() }
+                            pendingChannelFocus = true
                         },
                         modifier = Modifier
                             .fillMaxWidth()

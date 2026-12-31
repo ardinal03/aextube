@@ -1,5 +1,6 @@
 package com.aextube.tv.ui.search
 
+import android.view.KeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -16,9 +17,11 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,9 +36,13 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -59,6 +66,7 @@ fun SearchOverlay(
     var query by remember { mutableStateOf("") }
     var isInputFocused by remember { mutableStateOf(false) }
     val searchFocus = remember { FocusRequester() }
+    val firstResultFocus = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
         runCatching { searchFocus.requestFocus() }
@@ -124,6 +132,14 @@ fun SearchOverlay(
                         value = query,
                         onValueChange = { query = it },
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(
+                            onSearch = {
+                                if (filtered.isNotEmpty()) {
+                                    runCatching { firstResultFocus.requestFocus() }
+                                }
+                            },
+                        ),
                         textStyle = TextStyle(
                             fontFamily = UbuntuFontFamily,
                             color = AexColors.TextPrimary,
@@ -133,7 +149,18 @@ fun SearchOverlay(
                         modifier = Modifier
                             .fillMaxWidth()
                             .focusRequester(searchFocus)
-                            .onFocusChanged { isInputFocused = it.isFocused },
+                            .onFocusChanged { isInputFocused = it.isFocused }
+                            .onPreviewKeyEvent { ev ->
+                                if (ev.type == KeyEventType.KeyDown &&
+                                    ev.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_DOWN &&
+                                    filtered.isNotEmpty()
+                                ) {
+                                    runCatching { firstResultFocus.requestFocus() }
+                                    true
+                                } else {
+                                    false
+                                }
+                            },
                     )
                 }
 
@@ -196,10 +223,12 @@ fun SearchOverlay(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.weight(1f),
                 ) {
-                    items(filtered, key = { it.id }) { ch ->
+                    itemsIndexed(filtered, key = { _, ch -> ch.id }) { idx, ch ->
                         TvFocusCard(
                             onClick = { onSelectChannel(ch) },
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(if (idx == 0) Modifier.focusRequester(firstResultFocus) else Modifier),
                             shape = RoundedCornerShape(12.dp),
                             containerColor = AexColors.SlateSurface,
                             focusedContainerColor = AexColors.PrimaryContainer,

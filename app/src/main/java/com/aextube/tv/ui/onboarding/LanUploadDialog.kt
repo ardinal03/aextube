@@ -31,9 +31,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -45,7 +49,10 @@ import com.aextube.tv.ui.components.TvFocusCard
 import com.aextube.tv.ui.theme.AexColors
 import com.aextube.tv.ui.theme.UbuntuMonoFontFamily
 import com.aextube.tv.ui.theme.aexGlassSurface
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.io.InputStream
 import kotlin.random.Random
 
@@ -57,6 +64,8 @@ fun LanUploadOverlay(
     onUploadEpg: suspend (stream: InputStream) -> LanActionResult,
     onDismiss: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     var restartSeed by remember { mutableIntStateOf(0) }
     var serverUrl by remember { mutableStateOf<String?>(null) }
     var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -69,84 +78,113 @@ fun LanUploadOverlay(
         runCatching { closeFocus.requestFocus() }
     }
 
-    DisposableEffect(restartSeed) {
-        timedOut = false
-        val ip = NetworkUtils.findLanIpv4Address()
-        if (ip == null) {
-            serverUrl = null
-            qrBitmap = null
-            statusText = "No active Wi-Fi or Ethernet connection detected."
-            onDispose { }
-        } else {
-            val token = NetworkUtils.generateSessionToken(8)
-            var started: LanUploadServer? = null
-            var boundPort = -1
-            for (attempt in 0 until 8) {
-                val candidatePort = Random.nextInt(8200, 8999)
-                val srv = LanUploadServer(
-                    hostname = ip,
-                    port = candidatePort,
-                    sessionToken = token,
-                    onImportUrl = { type, name, url ->
-                        statusText = "Receiving ${type.uppercase()} URL from phone..."
-                        val res = onImportUrl(type, name, url)
-                        statusText = res.message
-                        res
-                    },
-                    onUploadM3u = { name, stream ->
-                        statusText = "Importing uploaded M3U file..."
-                        val res = onUploadM3u(name, stream)
-                        statusText = res.message
-                        res
-                    },
-                    onUploadEpg = { stream ->
-                        statusText = "Importing uploaded XMLTV EPG..."
-                        val res = onUploadEpg(stream)
-                        statusText = res.message
-                        res
-                    },
-                )
-                try {
-                    srv.start(5_000, false)
-                    started = srv
-                    boundPort = candidatePort
-                    break
-                } catch (_: Exception) {
-                    runCatching { srv.stop() }
+    // Stop ephemeral HTTP server immediately if user backgrounds the app
+    DisposableEffect(lifecycleOwner) {
+        val obs = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                val srv = activeServer
+                activeServer = null
+                if (srv != null) {
+                    timedOut = true
+                    statusText = "Server stopped in background. Press Restart Server."
+                    Thread { runCatching { srv.stop() } }.apply { isDaemon = true }.start()
                 }
             }
+        }
+        lifecycleOwner.lifecycle.addObserver(obs)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+    }
 
-            if (started != null) {
+    LaunchedEffect(restartSeed) {
+        timedOut = false
+        statusText = "Starting local upload server..."
+        var started: LanUploadServer? = null
+        val tempDir = context.cacheDir.resolve("lan_tmp")
+
+        try {
+            val result = withContext(Dispatchers.IO) {
+                val ip = NetworkUtils.findLanIpv4Address() ?: return@withContext null
+                val token = NetworkUtils.generateSessionToken(8)
+                var boundPort = -1
+                for (attempt in 0 until 8) {
+                    val candidatePort = Random.nextInt(8200, 8999)
+                    val srv = LanUploadServer(
+                        hostname = ip,
+                        port = candidatePort,
+                        sessionToken = token,
+                        onImportUrl = { type, name, url ->
+                            withContext(Dispatchers.Main) {
+                                statusText = "Receiving ${type.uppercase()} URL from phone..."
+                            }
+                            val res = onImportUrl(type, name, url)
+                            withContext(Dispatchers.Main) { statusText = res.message }
+                            res
+                        },
+                        onUploadM3u = { name, stream ->
+                            withContext(Dispatchers.Main) {
+                                statusText = "Importing uploaded M3U file..."
+                            }
+                            val res = onUploadM3u(name, stream)
+                            withContext(Dispatchers.Main) { statusText = res.message }
+                            res
+                        },
+                        onUploadEpg = { stream ->
+                            withContext(Dispatchers.Main) {
+                                statusText = "Importing uploaded XMLTV EPG..."
+                            }
+                            val res = onUploadEpg(stream)
+                            withContext(Dispatchers.Main) { statusText = res.message }
+                            res
+                        },
+                        tempDir = tempDir,
+                    )
+                    try {
+                        srv.start(5_000, true)
+                        started = srv
+                        boundPort = candidatePort
+                        break
+                    } catch (_: Exception) {
+                        runCatching { srv.stop() }
+                    }
+                }
+                val s = started ?: return@withContext Triple<LanUploadServer?, String?, Bitmap?>(null, null, null)
                 val url = "http://$ip:$boundPort/?token=$token"
-                activeServer = started
-                serverUrl = url
-                qrBitmap = runCatching { QrCodeGenerator.generate(url, 420) }.getOrNull()
+                val bmp = runCatching { QrCodeGenerator.generate(url, 320) }.getOrNull()
+                Triple(s, url, bmp)
+            }
+
+            if (result == null) {
+                serverUrl = null
+                qrBitmap = null
+                statusText = "No active Wi-Fi or Ethernet connection detected."
+            } else if (result.first != null) {
+                activeServer = result.first
+                serverUrl = result.second
+                qrBitmap = result.third
                 statusText = "Waiting for your phone on the same Wi-Fi / LAN..."
+
+                // 10-minute inactivity auto-shutdown guard
+                val srv = result.first!!
+                while (activeServer === srv) {
+                    delay(15_000L)
+                    if (System.currentTimeMillis() - srv.lastActivityEpochMs > 10L * 60L * 1000L) {
+                        withContext(Dispatchers.IO) { runCatching { srv.stop() } }
+                        activeServer = null
+                        timedOut = true
+                        statusText = "Server stopped after 10 minutes of inactivity."
+                        break
+                    }
+                }
             } else {
                 serverUrl = null
                 qrBitmap = null
                 statusText = "Unable to start local HTTP server. Press Restart Server."
             }
-
-            onDispose {
+        } finally {
+            withContext(NonCancellable + Dispatchers.IO) {
                 runCatching { started?.stop() }
-                activeServer = null
             }
-        }
-    }
-
-    // 10-minute inactivity auto-shutdown guard
-    LaunchedEffect(activeServer) {
-        val srv = activeServer ?: return@LaunchedEffect
-        while (true) {
-            delay(15_000L)
-            if (System.currentTimeMillis() - srv.lastActivityEpochMs > 10L * 60L * 1000L) {
-                runCatching { srv.stop() }
-                activeServer = null
-                timedOut = true
-                statusText = "Server stopped after 10 minutes of inactivity."
-                break
-            }
+            if (activeServer === started) activeServer = null
         }
     }
 

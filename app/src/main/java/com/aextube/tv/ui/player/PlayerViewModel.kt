@@ -1,11 +1,14 @@
 package com.aextube.tv.ui.player
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.exoplayer.ExoPlayer
+import com.aextube.tv.app.BootReceiver
 import com.aextube.tv.app.worker.PlaylistRefreshWorker
 import com.aextube.tv.data.db.ChannelEntity
 import com.aextube.tv.data.db.ChannelGroupEntity
@@ -183,6 +186,8 @@ class PlayerViewModel @Inject constructor(
     private var sleepTimerJob: Job? = null
     private var zapDebounceJob: Job? = null
     private var autoSkipJob: Job? = null
+    private var nowNextJob: Job? = null
+    private var epgWindowJob: Job? = null
     private var consecutiveAutoSkips: Int = 0
     private var hasAutoTunedForPlaylistId: Long? = null
     private var parentalUnlockedUntilMs: Long = 0L
@@ -431,7 +436,8 @@ class PlayerViewModel @Inject constructor(
     }
 
     private fun refreshNowNext(channel: ChannelEntity) {
-        viewModelScope.launch {
+        nowNextJob?.cancel()
+        nowNextJob = viewModelScope.launch {
             val programs = epgRepository.getNowNext(channel)
             if (_uiState.value.currentChannel?.id == channel.id) {
                 _uiState.update { it.copy(nowNext = programs) }
@@ -677,7 +683,8 @@ class PlayerViewModel @Inject constructor(
     }
 
     private fun loadEpgWindow(windowStartMs: Long) {
-        viewModelScope.launch {
+        epgWindowJob?.cancel()
+        epgWindowJob = viewModelScope.launch {
             val channels = _uiState.value.allVisibleChannels.take(150)
             val programs = epgRepository.getWindowProgramsByChannel(
                 channels = channels,
@@ -950,6 +957,18 @@ class PlayerViewModel @Inject constructor(
     fun setAutoBoot(enabled: Boolean) {
         viewModelScope.launch {
             preferencesRepository.setAutoBootEnabled(enabled)
+            runCatching {
+                val state = if (enabled) {
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                } else {
+                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                }
+                appContext.packageManager.setComponentEnabledSetting(
+                    ComponentName(appContext, BootReceiver::class.java),
+                    state,
+                    PackageManager.DONT_KILL_APP,
+                )
+            }
             showToast("Auto-Boot: ${if (enabled) "ON" else "OFF"}")
         }
     }
@@ -1263,6 +1282,9 @@ class PlayerViewModel @Inject constructor(
     }
 
     fun onLifecyclePause() {
+        autoSkipJob?.cancel()
+        zapDebounceJob?.cancel()
+        _uiState.update { it.copy(autoSkipCountdownSec = null) }
         playerController.pause()
     }
 

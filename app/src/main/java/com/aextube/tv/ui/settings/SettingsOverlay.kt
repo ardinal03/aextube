@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -242,12 +243,12 @@ fun SettingsOverlay(
                         item(key = "pl_actions") {
                             SectionTitle("Add or Maintain Playlists")
                             Spacer(modifier = Modifier.height(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                SmallSettingButton("Hub", icon = Icons.Rounded.Storefront, onClick = onOpenPlaylistHub)
-                                SmallSettingButton("URL", icon = Icons.Rounded.Link, onClick = onOpenAddUrl)
-                                SmallSettingButton("LAN QR", icon = Icons.Rounded.QrCode2, onClick = onOpenLanUpload)
-                                SmallSettingButton("USB", icon = Icons.Rounded.FolderOpen, onClick = onOpenLocalBrowser)
-                                SmallSettingButton("Refresh", icon = Icons.Rounded.Refresh, onClick = onRefreshPlaylist)
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                item(key = "btn_hub") { SmallSettingButton("Hub", icon = Icons.Rounded.Storefront, onClick = onOpenPlaylistHub) }
+                                item(key = "btn_url") { SmallSettingButton("URL", icon = Icons.Rounded.Link, onClick = onOpenAddUrl) }
+                                item(key = "btn_lan") { SmallSettingButton("LAN QR", icon = Icons.Rounded.QrCode2, onClick = onOpenLanUpload) }
+                                item(key = "btn_usb") { SmallSettingButton("USB", icon = Icons.Rounded.FolderOpen, onClick = onOpenLocalBrowser) }
+                                item(key = "btn_ref") { SmallSettingButton("Refresh", icon = Icons.Rounded.Refresh, onClick = onRefreshPlaylist) }
                             }
                             Spacer(modifier = Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

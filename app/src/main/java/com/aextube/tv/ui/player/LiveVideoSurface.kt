@@ -89,6 +89,9 @@ fun LiveVideoSurface(
                     view.resizeMode = resizeMode
                 }
             },
+            onRelease = { view ->
+                view.player = null
+            },
         )
     }
 }

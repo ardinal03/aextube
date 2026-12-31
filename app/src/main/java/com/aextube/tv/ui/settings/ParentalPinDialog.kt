@@ -62,9 +62,11 @@ fun ParentalPinDialog(
     fun appendDigit(d: Char) {
         if (digits.length < 4) {
             val next = digits + d
-            digits = next
             if (next.length == 4) {
+                digits = ""
                 onPinComplete(next)
+            } else {
+                digits = next
             }
         }
     }
