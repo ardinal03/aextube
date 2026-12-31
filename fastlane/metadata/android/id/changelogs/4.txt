@@ -1,0 +1,1 @@
+Rilis perdana v1.0.0: pemutar IPTV Android TV mandiri (~6 MB) dengan Media3 + FFmpeg, Hybrid Playlist Hub, Upload LAN QR, EPG Grid XMLTV, Dead-Channel Scanner, dan optimasi khusus STB RAM 1 GB.

@@ -1,0 +1,1 @@
+Initial v1.0.0 release: standalone API-free Android TV IPTV player (~6 MB APK) with Media3 + FFmpeg, Hybrid Playlist Hub, LAN QR upload, XMLTV EPG Grid, Dead-Channel Scanner, and 1 GB RAM STB optimizations.

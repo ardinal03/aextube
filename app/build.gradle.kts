@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.io.File
 import java.util.Properties
 
 plugins {
@@ -30,15 +31,30 @@ android {
         }
     }
 
+    fun resolveSigningValue(propKey: String, envKey: String): String? =
+        keystoreProperties.getProperty(propKey)?.trim()?.takeIf { it.isNotEmpty() }
+            ?: System.getenv(envKey)?.trim()?.takeIf { it.isNotEmpty() }
+
+    val releaseStorePath = resolveSigningValue("storeFile", "AEXTUBE_KEYSTORE_PATH")
+    val releaseStoreFile = releaseStorePath?.let { path ->
+        val raw = File(path)
+        if (raw.isAbsolute) raw else rootProject.file(path)
+    }
+    val releaseStorePassword = resolveSigningValue("storePassword", "AEXTUBE_KEYSTORE_PASSWORD")
+    val releaseKeyAlias = resolveSigningValue("keyAlias", "AEXTUBE_KEY_ALIAS")
+    val releaseKeyPassword = resolveSigningValue("keyPassword", "AEXTUBE_KEY_PASSWORD")
+    val hasReleaseSigning = releaseStoreFile?.isFile == true &&
+        !releaseStorePassword.isNullOrBlank() &&
+        !releaseKeyAlias.isNullOrBlank() &&
+        !releaseKeyPassword.isNullOrBlank()
+
     signingConfigs {
-        if (keystorePropertiesFile.exists() &&
-            !keystoreProperties.getProperty("storeFile").isNullOrBlank()
-        ) {
+        if (hasReleaseSigning) {
             create("release") {
-                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
-                storePassword = keystoreProperties.getProperty("storePassword", "")
-                keyAlias = keystoreProperties.getProperty("keyAlias", "")
-                keyPassword = keystoreProperties.getProperty("keyPassword", "")
+                storeFile = releaseStoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
             }
         }
     }

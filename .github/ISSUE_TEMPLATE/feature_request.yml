@@ -1,0 +1,26 @@
+name: Feature Request
+description: Suggest a new TV player capability, parser enhancement, or STB ergonomic improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: TV / STB Use Case
+      description: Describe what you want to do more smoothly from your couch with a TV remote.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: How should this work while keeping AEXTube lightweight, fast, and 10-foot friendly?
+    validations:
+      required: true
+
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Client-Only & 1 GB RAM Notes
+      description: Confirm this fits AEXTube's zero-API, client-only architecture without heavy background overhead or bundled copyrighted streams.

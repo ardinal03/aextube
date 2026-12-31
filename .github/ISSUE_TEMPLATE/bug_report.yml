@@ -1,0 +1,57 @@
+name: Bug Report
+description: Report a playback, M3U/EPG parser, LAN upload, or TV remote navigation bug in AEXTube
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue! Sharing your Android TV / STB model, Android version, and stream format helps us reproduce Media3 and low-RAM STB issues quickly.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Live Playback, Buffering, Audio (FFmpeg) & DRM
+        - Playlist Hub, M3U Parser & Dead-Channel Scanner
+        - XMLTV EPG Grid & Now/Next Banner
+        - Companion LAN QR Upload & USB Import
+        - Remote / D-Pad Navigation, OSD & Settings
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: TV / STB Model & Android Version
+      placeholder: "e.g. ZTE B860H v5 (1GB RAM, Android 9) / HG680P / Chromecast with Google TV"
+    validations:
+      required: true
+
+  - type: input
+    id: abi
+    attributes:
+      label: AEXTube Version & APK ABI
+      placeholder: "e.g. v1.0.0 (armeabi-v7a / arm64-v8a / universal)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug (including stream type such as HLS/DASH/TS/ClearKey if relevant) and what you expected to happen.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Open AEXTube and load playlist via...
+        2. Tune to channel...
+        3. Press...
+    validations:
+      required: true

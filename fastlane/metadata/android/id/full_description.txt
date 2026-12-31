@@ -1,0 +1,10 @@
+AEXTube adalah pemutar IPTV Android TV mandiri (100% client-only, tanpa API) yang dirancang khusus untuk Android TV, Google TV, dan STB Android lawas RAM 1 GB seperti HG680P dan B860H (Android 6.0+).
+
+Tanpa akun, tanpa iklan, tanpa telemetri, dan tanpa channel bawaan — semua playlist dan EPG tersimpan lokal di perangkat Anda.
+
+Fitur Utama:
+- Navigasi Remote TV Cepat: Tekan OK untuk Channel Drawer (auto-preview kategori), atas/bawah untuk ganti channel cepat, kiri untuk Quick Recall, kanan untuk OSD ringkas, dan tombol 0-9 untuk loncat nomor channel.
+- Hybrid Playlist Hub (Copot-Pasang): Jelajahi playlist FTA publik (iptv-org) atau tambahkan repo catalog.json kustom dengan instalasi dan hapus 1 klik.
+- Upload LAN QR dari HP & Import USB: Scan QR dari browser HP untuk kirim file M3U/XMLTV atau paste URL lewat Wi-Fi lokal, plus import langsung dari flashdisk USB.
+- Mesin Media3 + FFmpeg Anti Micro-Buffer: ExoPlayer Media3 + dekoder audio FFmpeg, Smart HLS parser, dukungan ClearKey & Widevine DRM, header HTTP kustom, dan auto-skip channel mati dalam 2 detik.
+- Pemindai Channel Mati & Fitur Harian STB: Scanner 5-worker otomatis menyembunyikan siaran mati, Panduan EPG Grid 3 jam, Sleep Timer, PIN Parental Control (SHA-256), Auto-Boot, dan Auto-Resume.

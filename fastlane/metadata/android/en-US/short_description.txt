@@ -1,0 +1,1 @@
+Zero-bloat, API-free IPTV player for Android TV, Google TV & 1 GB RAM STBs
